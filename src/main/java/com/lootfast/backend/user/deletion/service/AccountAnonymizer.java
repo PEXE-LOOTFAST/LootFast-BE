@@ -84,6 +84,7 @@ public class AccountAnonymizer {
                     evidence_storage_key = null, updated_at = ?
                 where reporter_id = ?
                 """, "[Đã xóa]", REMOVED_TEXT, at, userId);
+        jdbc.update("update review_reports set note = null where reporter_id = ?", userId);
         jdbc.update("update ticket_events set note = null where actor_user_id = ? and note is not null", userId);
         // Ghi chú bắt buộc với PAYMENT_REJECTED nên thay bằng nội dung cố định thay vì null.
         jdbc.update("update order_payment_events set note = ? where actor_user_id = ? and note is not null",
