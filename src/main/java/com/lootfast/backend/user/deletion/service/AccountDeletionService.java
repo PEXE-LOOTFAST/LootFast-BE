@@ -126,7 +126,7 @@ public class AccountDeletionService {
     }
 
     private boolean eligible(User user) {
-        return !user.hasRole(UserRole.ADMIN);
+        return !user.hasRole(UserRole.ADMIN) && !user.isDeleted();
     }
 
     private Instant now() {

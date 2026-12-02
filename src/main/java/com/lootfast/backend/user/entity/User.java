@@ -183,6 +183,32 @@ public class User {
         verify();
     }
 
+    /** Lock reason ghi trên tài khoản đã xóa; admin không thể mở khóa tài khoản DELETED. */
+    public static final String DELETED_LOCK_REASON = "ACCOUNT_DELETED";
+
+    public boolean isDeleted() {
+        return status == UserStatus.DELETED;
+    }
+
+    /**
+     * Ẩn danh hóa tài khoản đã được duyệt xóa. Dòng users được giữ lại vì đơn hàng, đánh giá và
+     * audit tham chiếu tới nó, nhưng không còn dữ liệu định danh và không thể đăng nhập lại:
+     * không mật khẩu, email không nhận được thư, bị khóa và mọi JWT cũ mất hiệu lực.
+     */
+    public void anonymize(String placeholderEmail, Instant now) {
+        email = placeholderEmail;
+        firstName = "";
+        lastName = "";
+        phoneNumber = null;
+        passwordHash = null;
+        status = UserStatus.DELETED;
+        if (lockedAt == null) {
+            lockedAt = now;
+        }
+        lockReason = DELETED_LOCK_REASON;
+        authenticationVersion++;
+    }
+
     public void changePassword(String passwordHash) {
         this.passwordHash = passwordHash;
     }
