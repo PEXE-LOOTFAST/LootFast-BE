@@ -18,6 +18,7 @@ import com.lootfast.backend.merchant.entity.MerchantProfile;
 import com.lootfast.backend.merchant.repository.MerchantOpeningHourRepository;
 import com.lootfast.backend.merchant.repository.MerchantProfileRepository;
 import com.lootfast.backend.notification.service.MatchingDealNotificationService;
+import com.lootfast.backend.user.deletion.service.AccountDeletionGuard;
 import com.lootfast.backend.user.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -52,6 +53,7 @@ public class MerchantDealService {
     private final com.lootfast.backend.buyer.savedfilter.notification.SavedFilterNotificationService premiumNotifications;
     private final Clock clock;
     private final com.lootfast.backend.content.service.CategoryService categories;
+    private final AccountDeletionGuard deletionGuard;
 
     public MerchantDealService(
             MerchantDealAccess access,
@@ -62,8 +64,10 @@ public class MerchantDealService {
             MatchingDealNotificationService matchingDealNotificationService,
             Clock clock,
             com.lootfast.backend.buyer.savedfilter.notification.SavedFilterNotificationService premiumNotifications,
-            com.lootfast.backend.content.service.CategoryService categories
+            com.lootfast.backend.content.service.CategoryService categories,
+            AccountDeletionGuard deletionGuard
     ) {
+        this.deletionGuard = deletionGuard;
         this.access = access;
         this.merchantRepository = merchantRepository;
         this.openingHourRepository = openingHourRepository;
@@ -78,6 +82,7 @@ public class MerchantDealService {
     @Transactional
     public MerchantDealResponse create(String subject, CreateMerchantDealRequest request) {
         User merchantUser = access.requireApprovedMerchant(subject);
+        deletionGuard.requireNoPendingDeletion(merchantUser.getId());
         MerchantProfile merchant = findProfile(merchantUser.getId());
         if (merchant.isSuspended(clock.instant())) {
             throw new ApiException(
@@ -142,6 +147,7 @@ public class MerchantDealService {
     @Transactional
     public MerchantDealResponse publish(String subject, UUID dealId) {
         User merchantUser = access.requireApprovedMerchant(subject);
+        deletionGuard.requireNoPendingDeletion(merchantUser.getId());
         MerchantProfile merchant = merchantRepository.findByUserIdForUpdate(merchantUser.getId())
                 .orElseThrow(this::profileNotFound);
         Deal deal = findOwnedForUpdate(dealId, merchantUser.getId());

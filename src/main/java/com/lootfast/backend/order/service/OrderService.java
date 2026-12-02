@@ -1,5 +1,6 @@
 package com.lootfast.backend.order.service;
 
+import com.lootfast.backend.user.deletion.service.AccountDeletionGuard;
 import com.lootfast.backend.notification.service.OrderNotificationService;
 import com.lootfast.backend.notification.entity.NotificationType;
 
@@ -40,6 +41,7 @@ public class OrderService {
   private final ObjectMapper json;
   private final Clock clock;
   private final OrderNotificationService notifications;
+  private final AccountDeletionGuard deletionGuard;
 
   public OrderService(
       UserRepository users,
@@ -50,8 +52,10 @@ public class OrderService {
       ObjectMapper json,
       Clock clock,
       com.lootfast.backend.config.DatabaseLockTimeout lockTimeout,
-      OrderNotificationService notifications) {
+      OrderNotificationService notifications,
+      AccountDeletionGuard deletionGuard) {
     this.lockTimeout = lockTimeout;
+    this.deletionGuard = deletionGuard;
     this.users = users;
     this.deals = deals;
     this.merchants = merchants;
@@ -115,6 +119,8 @@ public class OrderService {
         throw new IllegalStateException("Stored reservation response is invalid");
       }
     }
+    // Buyer row is locked above, so this serializes with a concurrent deletion request.
+    deletionGuard.requireNoPendingDeletion(buyer.getId());
     Long merchantUserId =
         deals
             .findMerchantUserId(request.dealId())

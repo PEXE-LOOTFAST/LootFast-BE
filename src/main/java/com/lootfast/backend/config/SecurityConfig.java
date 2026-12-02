@@ -60,6 +60,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/password-reset/confirm",
                                 "/api/v1/auth/social/nonce",
                                 "/api/v1/auth/social/login",
+                                // Trang web xóa tài khoản: xác minh quyền sở hữu email bằng OTP.
+                                "/api/v1/public/account-deletion/**",
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 // WebSocket handshake cannot carry a bearer header from browsers;
