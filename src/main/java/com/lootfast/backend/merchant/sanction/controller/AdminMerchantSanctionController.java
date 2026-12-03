@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.*;
 @Validated
 @RestController
 @RequestMapping("/api/v1/admin/merchants")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_MERCHANT_SANCTION')")
 public class AdminMerchantSanctionController {
   private final MerchantSanctionService service;
 

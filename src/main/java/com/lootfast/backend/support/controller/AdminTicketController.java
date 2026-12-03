@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.*;
 @Validated
 @RestController
 @RequestMapping("/api/v1/admin/tickets")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_SUPPORT_TICKET_HANDLE')")
 public class AdminTicketController {
   private final AdminTicketService service;
 

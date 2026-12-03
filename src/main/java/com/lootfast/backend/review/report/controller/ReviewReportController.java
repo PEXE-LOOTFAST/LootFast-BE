@@ -55,7 +55,7 @@ public class ReviewReportController {
     }
 
     @GetMapping("/admin/review-reports")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_REVIEW_MODERATE')")
     @Operation(summary = "Danh sách đánh giá bị báo cáo, gom theo đánh giá kèm số lượt báo cáo",
             description = "status mặc định OPEN; đánh giá bị báo cáo gần nhất lên đầu.")
     public ApiResponse<PagedResponse<ReportedReview>> list(
@@ -68,7 +68,7 @@ public class ReviewReportController {
     }
 
     @PostMapping("/admin/review-reports/{reviewId}/resolve")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_REVIEW_MODERATE')")
     @Operation(summary = "Xử lý mọi báo cáo OPEN của một đánh giá",
             description = "HIDE_REVIEW ẩn đánh giá (ghi lịch sử kiểm duyệt, note làm lý do) rồi đóng báo cáo;"
                     + " DISMISS chỉ đóng báo cáo.")

@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Validated
 @RequestMapping("/api/v1/admin/account-deletions")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_ACCOUNT_DELETION_MANAGE')")
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Admin account deletions", description = "Duyệt yêu cầu xóa tài khoản và ẩn danh hóa dữ liệu")
 public class AdminAccountDeletionController {

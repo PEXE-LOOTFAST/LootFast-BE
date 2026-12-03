@@ -49,15 +49,15 @@ public class MerchantDealAccess {
         return user;
     }
 
-    public User requireAdmin(String subject) {
+    public User requirePermission(String subject, com.lootfast.backend.security.Permission permission) {
         Long userId = parseUserId(subject);
         User user = userRepository.findByIdWithRoles(userId)
                 .orElseThrow(() -> new ApiException(
                         ErrorCode.USER_NOT_FOUND,
                         "Authenticated user is no longer available"
                 ));
-        if (!user.hasRole(UserRole.ADMIN)) {
-            throw new ApiException(ErrorCode.ACCESS_DENIED, "Admin role is required");
+        if (!user.can(permission)) {
+            throw new ApiException(ErrorCode.ACCESS_DENIED, "Permission " + permission + " is required");
         }
         return user;
     }

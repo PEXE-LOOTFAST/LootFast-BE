@@ -147,6 +147,9 @@ public class User {
         if (roles.contains(UserRole.ADMIN)) {
             return UserRole.ADMIN;
         }
+        if (roles.contains(UserRole.STAFF)) {
+            return UserRole.STAFF;
+        }
         if (roles.contains(UserRole.MERCHANT)) {
             return UserRole.MERCHANT;
         }
@@ -159,6 +162,16 @@ public class User {
 
     public boolean hasRole(UserRole role) {
         return roles.contains(role);
+    }
+
+    /** Quyền được suy ra từ role qua {@link com.lootfast.backend.security.RolePermissions}. */
+    public boolean can(com.lootfast.backend.security.Permission permission) {
+        return com.lootfast.backend.security.RolePermissions.grants(roles, permission);
+    }
+
+    /** Tài khoản nội bộ của LootFast (ADMIN hoặc STAFF): không tự xóa, không đăng nhập Google. */
+    public boolean isBackOfficeAccount() {
+        return roles.contains(UserRole.ADMIN) || roles.contains(UserRole.STAFF);
     }
 
     public void addRole(UserRole role) {

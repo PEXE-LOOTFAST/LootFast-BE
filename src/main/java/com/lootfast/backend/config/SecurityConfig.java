@@ -2,6 +2,7 @@ package com.lootfast.backend.config;
 
 import com.lootfast.backend.security.ApiSecurityErrorHandler;
 import com.lootfast.backend.security.JwtRoleConverter;
+import com.lootfast.backend.security.Permission;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,8 +47,8 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/v1/admin/reports/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/admin/premium/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/reports/**").hasAuthority(Permission.SYSTEM_REPORT_VIEW.authority())
+                        .requestMatchers("/api/v1/admin/premium/**").hasAuthority(Permission.PREMIUM_MANAGE.authority())
                         .requestMatchers("/api/v1/buyers/me/**").hasRole("BUYER")
                         .requestMatchers(
                                 "/api/v1/auth/signup",

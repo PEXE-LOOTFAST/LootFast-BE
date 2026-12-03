@@ -160,6 +160,41 @@ class SocialLoginTransactionServiceTests {
         verify(userRepository, never()).findByEmailForUpdate(any());
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = UserRole.class, names = {"STAFF", "ADMIN"})
+    void backOfficeAccountsCannotSignInOrLinkWithGoogle(UserRole role) {
+        var identity = new SocialIdentityTokenVerifier.VerifiedSocialIdentity(
+                SocialProvider.GOOGLE, "subject", "ops@lootfast.id.vn", "Ops", "Team", true);
+        var user = new User("Ops", "Team", "ops@lootfast.id.vn", null, "hash",
+                role, UserStatus.VERIFIED);
+        when(userRepository.findByEmailForUpdate(identity.email())).thenReturn(Optional.of(user));
+
+        var error = org.junit.jupiter.api.Assertions.assertThrows(
+                com.lootfast.backend.common.exception.ApiException.class,
+                () -> service.findOrCreate(identity, request(false)));
+
+        assertEquals(com.lootfast.backend.common.exception.ErrorCode.SOCIAL_LOGIN_NOT_ALLOWED,
+                error.getErrorCode());
+        verify(identityRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void previouslyLinkedGoogleIdentityStopsWorkingForStaff() {
+        var user = new User("Ops", "Team", "ops@lootfast.id.vn", null, "hash",
+                UserRole.STAFF, UserStatus.VERIFIED);
+        var identity = new SocialIdentityTokenVerifier.VerifiedSocialIdentity(
+                SocialProvider.GOOGLE, "stable-subject", "ops@lootfast.id.vn", "Ops", "Team", true);
+        when(identityRepository.findByProviderAndProviderSubject(SocialProvider.GOOGLE,
+                "stable-subject")).thenReturn(Optional.of(new ExternalAuthIdentity(user,
+                SocialProvider.GOOGLE, "stable-subject", "ops@lootfast.id.vn", NOW)));
+
+        var error = org.junit.jupiter.api.Assertions.assertThrows(
+                com.lootfast.backend.common.exception.ApiException.class,
+                () -> service.findOrCreate(identity, request(false)));
+        assertEquals(com.lootfast.backend.common.exception.ErrorCode.SOCIAL_LOGIN_NOT_ALLOWED,
+                error.getErrorCode());
+    }
+
     @Test
     void missingConsentDoesNotCreateUserOrLinkIdentity() {
         var identity = new SocialIdentityTokenVerifier.VerifiedSocialIdentity(

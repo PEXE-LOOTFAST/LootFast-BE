@@ -13,7 +13,6 @@ import com.lootfast.backend.user.deletion.entity.AccountDeletionRequest;
 import com.lootfast.backend.user.deletion.entity.AccountDeletionStatus;
 import com.lootfast.backend.user.deletion.repository.AccountDeletionRequestRepository;
 import com.lootfast.backend.user.entity.User;
-import com.lootfast.backend.user.entity.UserRole;
 import com.lootfast.backend.user.entity.UserStatus;
 import com.lootfast.backend.user.repository.UserRepository;
 import java.time.Clock;
@@ -157,7 +156,7 @@ public class AdminAccountDeletionService {
     private User admin(String subject) {
         User admin = users.findByIdWithRoles(AccountDeletionService.userId(subject))
                 .orElseThrow(() -> new ApiException(ErrorCode.ACCESS_DENIED));
-        if (!admin.hasRole(UserRole.ADMIN) || admin.isLocked() || admin.getStatus() != UserStatus.VERIFIED) {
+        if (!admin.can(com.lootfast.backend.security.Permission.ACCOUNT_DELETION_MANAGE) || admin.isLocked() || admin.getStatus() != UserStatus.VERIFIED) {
             throw new ApiException(ErrorCode.ACCESS_DENIED);
         }
         return admin;

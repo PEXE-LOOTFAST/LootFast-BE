@@ -21,6 +21,8 @@ public enum ErrorCode {
     SOCIAL_LOGIN_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE),
     SOCIAL_LOGIN_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
     SOCIAL_IDENTITY_CONFLICT(HttpStatus.CONFLICT),
+    /** Tài khoản nội bộ (ADMIN/STAFF) chỉ đăng nhập bằng email và mật khẩu. */
+    SOCIAL_LOGIN_NOT_ALLOWED(HttpStatus.FORBIDDEN),
 
     // --- User ---
     USER_NOT_FOUND(HttpStatus.UNAUTHORIZED),

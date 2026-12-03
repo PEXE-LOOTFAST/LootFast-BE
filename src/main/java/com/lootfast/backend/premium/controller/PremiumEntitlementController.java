@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/premium/entitlements")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_PREMIUM_MANAGE')")
 @Validated
 @Tag(name = "Premium trial entitlements")
 @SecurityRequirement(name = "bearerAuth")

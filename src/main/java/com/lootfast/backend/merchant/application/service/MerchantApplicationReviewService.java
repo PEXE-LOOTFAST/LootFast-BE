@@ -54,7 +54,7 @@ public class MerchantApplicationReviewService {
             int page,
             int size
     ) {
-        requireAdmin(adminSubject);
+        requireReviewer(adminSubject);
         Page<MerchantApplicationResponse> applications = applicationRepository
                 .findAllByStatus(
                         status,
@@ -73,7 +73,7 @@ public class MerchantApplicationReviewService {
             String adminSubject,
             UUID applicationId
     ) {
-        requireAdmin(adminSubject);
+        requireReviewer(adminSubject);
         MerchantApplication application = applicationRepository.findByPublicId(applicationId)
                 .orElseThrow(this::applicationNotFound);
         if (application.getLicenseStorageKey() == null
@@ -105,7 +105,7 @@ public class MerchantApplicationReviewService {
             String adminSubject,
             UUID applicationId
     ) {
-        User admin = requireAdmin(adminSubject);
+        User admin = requireReviewer(adminSubject);
         LockedApplication locked = lockApplicantThenApplication(applicationId);
         MerchantApplication application = locked.application();
 
@@ -133,7 +133,7 @@ public class MerchantApplicationReviewService {
             UUID applicationId,
             String reason
     ) {
-        User admin = requireAdmin(adminSubject);
+        User admin = requireReviewer(adminSubject);
         LockedApplication locked = lockApplicantThenApplication(applicationId);
         MerchantApplication application = locked.application();
 
@@ -172,14 +172,14 @@ public class MerchantApplicationReviewService {
         merchantProfileRepository.save(profile);
     }
 
-    private User requireAdmin(String subject) {
+    private User requireReviewer(String subject) {
         Long userId = parseUserId(subject);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(
                         ErrorCode.USER_NOT_FOUND,
                         "Authenticated user is no longer available"
                 ));
-        if (!user.hasRole(UserRole.ADMIN)) {
+        if (!user.can(com.lootfast.backend.security.Permission.MERCHANT_APPLICATION_REVIEW)) {
             throw new ApiException(ErrorCode.ACCESS_DENIED, "Access is denied");
         }
         return user;

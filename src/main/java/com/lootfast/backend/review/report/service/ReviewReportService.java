@@ -18,7 +18,6 @@ import com.lootfast.backend.review.report.repository.ReviewReportRepository;
 import com.lootfast.backend.review.repository.StoreReviewRepository;
 import com.lootfast.backend.review.service.StoreReviewService;
 import com.lootfast.backend.user.entity.User;
-import com.lootfast.backend.user.entity.UserRole;
 import com.lootfast.backend.user.entity.UserStatus;
 import com.lootfast.backend.user.repository.UserRepository;
 import java.time.Clock;
@@ -136,7 +135,7 @@ public class ReviewReportService {
 
     private User admin(String subject) {
         User admin = actor(subject);
-        if (!admin.hasRole(UserRole.ADMIN)) {
+        if (!admin.can(com.lootfast.backend.security.Permission.REVIEW_MODERATE)) {
             throw new ApiException(ErrorCode.ACCESS_DENIED);
         }
         return admin;
