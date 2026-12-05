@@ -53,8 +53,8 @@ on conflict(id) do nothing
     Timestamp now = Timestamp.from(clock.instant());
     jdbc.update(
         """
-insert into email_outbox(id,notification_id,recipient_email,subject,html_body,preference_category,status,next_attempt_at,created_at)
-values (:id,null,:email,:subject,:body,'ACCOUNT','PENDING',:now,:now)
+insert into email_outbox(id,notification_id,recipient_email,subject,html_body,preference_category,status,attempt_count,next_attempt_at,created_at)
+values (:id,null,:email,:subject,:body,'ACCOUNT','PENDING',0,:now,:now)
 """,
         new MapSqlParameterSource()
             .addValue("id", id)

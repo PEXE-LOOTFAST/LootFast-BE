@@ -56,8 +56,26 @@ public class SupportTicket {
   @Column(nullable = false, length = 16)
   private TicketStatus status;
 
+  @Enumerated(EnumType.STRING)
+  @Column(length = 16)
+  private TicketOutcome outcome;
+
   @Column(name = "resolution_note", length = 2000)
   private String resolutionNote;
+
+  /** Người đang giữ ticket; null khi ticket ở hàng đợi, đã chuyển admin hoặc đã xong. */
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "assignee_id")
+  private User assignee;
+
+  @Column(name = "acknowledged_at")
+  private Instant acknowledgedAt;
+
+  @Column(name = "escalation_reason", length = 1000)
+  private String escalationReason;
+
+  @Column(name = "escalated_at")
+  private Instant escalatedAt;
 
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
@@ -84,7 +102,7 @@ public class SupportTicket {
     this.merchant = merchant;
     this.title = title;
     this.description = description;
-    this.status = TicketStatus.OPEN;
+    this.status = TicketStatus.NEW;
     this.createdAt = now;
     this.updatedAt = now;
   }
@@ -103,22 +121,46 @@ public class SupportTicket {
     this.updatedAt = now;
   }
 
-  public void markInReview(Instant now) {
-    applyStatus(TicketStatus.IN_REVIEW, now);
+  public void acknowledge(User by, Instant now) {
+    applyStatus(TicketStatus.ACKNOWLEDGED, now);
+    this.assignee = by;
+    this.acknowledgedAt = now;
   }
 
-  public void resolve(String note, Instant now) {
-    applyStatus(TicketStatus.RESOLVED, now);
+  public void start(Instant now) {
+    applyStatus(TicketStatus.IN_PROGRESS, now);
+  }
+
+  /** Chuyển lên admin; ticket rời khỏi hàng đợi của nhân viên nên không còn người giữ. */
+  public void escalate(String reason, Instant now) {
+    applyStatus(TicketStatus.ESCALATED, now);
+    this.escalationReason = reason;
+    this.escalatedAt = now;
+    this.assignee = null;
+    this.acknowledgedAt = null;
+  }
+
+  /** Trả ticket đang giữ về hàng đợi để người khác nhận. */
+  public void release(Instant now) {
+    applyStatus(TicketStatus.NEW, now);
+    this.assignee = null;
+    this.acknowledgedAt = null;
+  }
+
+  public void complete(User by, TicketOutcome outcome, String note, Instant now) {
+    applyStatus(TicketStatus.DONE, now);
+    this.assignee = by;
+    this.outcome = outcome;
     this.resolutionNote = note;
   }
 
-  public void reject(String note, Instant now) {
-    applyStatus(TicketStatus.REJECTED, now);
-    this.resolutionNote = note;
+  /** Ticket chỉ admin thấy: loại admin-only hoặc đã được chuyển lên admin. */
+  public boolean inAdminQueue() {
+    return category.adminOnly() || status == TicketStatus.ESCALATED;
   }
 
-  public void close(Instant now) {
-    applyStatus(TicketStatus.CLOSED, now);
+  public boolean isHeldBy(Long userId) {
+    return assignee != null && assignee.getId().equals(userId);
   }
 
   public Long getId() {
@@ -163,6 +205,26 @@ public class SupportTicket {
 
   public TicketStatus getStatus() {
     return status;
+  }
+
+  public TicketOutcome getOutcome() {
+    return outcome;
+  }
+
+  public User getAssignee() {
+    return assignee;
+  }
+
+  public Instant getAcknowledgedAt() {
+    return acknowledgedAt;
+  }
+
+  public String getEscalationReason() {
+    return escalationReason;
+  }
+
+  public Instant getEscalatedAt() {
+    return escalatedAt;
   }
 
   public String getResolutionNote() {

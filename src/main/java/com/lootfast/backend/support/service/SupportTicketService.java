@@ -46,6 +46,7 @@ public class SupportTicketService {
   private final TicketEventRepository events;
   private final ImageStorage imageStorage;
   private final ImageFileValidator imageFileValidator;
+  private final TicketMailer mailer;
   private final Clock clock;
 
   public SupportTicketService(
@@ -56,6 +57,7 @@ public class SupportTicketService {
       TicketEventRepository events,
       ImageStorage imageStorage,
       ImageFileValidator imageFileValidator,
+      TicketMailer mailer,
       Clock clock) {
     this.users = users;
     this.orders = orders;
@@ -64,6 +66,7 @@ public class SupportTicketService {
     this.events = events;
     this.imageStorage = imageStorage;
     this.imageFileValidator = imageFileValidator;
+    this.mailer = mailer;
     this.clock = clock;
   }
 
@@ -109,6 +112,7 @@ public class SupportTicketService {
     }
     tickets.saveAndFlush(ticket);
     events.save(new TicketEvent(ticket, reporter, TicketEventAction.CREATED, null, now));
+    mailer.ticketCreated(ticket);
     return TicketResponse.from(ticket);
   }
 

@@ -1,11 +1,11 @@
 package com.lootfast.backend.user.deletion.service;
 
 import com.lootfast.backend.notification.outbox.EmailOutboxService;
+import com.lootfast.backend.user.admin.service.AdminRecipients;
 import com.lootfast.backend.user.deletion.entity.AccountDeletionRequest;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,11 +22,11 @@ public class AccountDeletionMailer {
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
     private final EmailOutboxService outbox;
-    private final JdbcTemplate jdbc;
+    private final AdminRecipients adminRecipients;
 
-    public AccountDeletionMailer(EmailOutboxService outbox, JdbcTemplate jdbc) {
+    public AccountDeletionMailer(EmailOutboxService outbox, AdminRecipients adminRecipients) {
         this.outbox = outbox;
-        this.jdbc = jdbc;
+        this.adminRecipients = adminRecipients;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -69,10 +69,7 @@ public class AccountDeletionMailer {
     /** Không đưa email người dùng vào mail báo admin; admin xem chi tiết trong trang quản trị. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void notifyAdmins(AccountDeletionRequest request) {
-        List<String> admins = jdbc.queryForList("""
-                select u.email from users u join user_roles r on r.user_id = u.id
-                where r.role = 'ADMIN' and u.locked_at is null and u.status = 'VERIFIED'
-                """, String.class);
+        List<String> admins = adminRecipients.activeAdminEmails();
         String body = "<p>Có yêu cầu xóa tài khoản mới cần xử lý.</p>"
                 + "<p>Mã yêu cầu: " + request.getPublicId() + "<br>"
                 + "Nguồn: " + request.getSource() + "<br>"

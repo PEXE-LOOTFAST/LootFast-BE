@@ -131,6 +131,8 @@ public enum ErrorCode {
     TICKET_EVIDENCE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE),
     TICKET_EVIDENCE_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY),
     INVALID_TICKET_TRANSITION(HttpStatus.CONFLICT),
+    /** Ticket đang do nhân viên khác giữ. */
+    TICKET_HELD_BY_OTHER(HttpStatus.CONFLICT),
 
     INVALID_REPORT_RANGE(HttpStatus.BAD_REQUEST),
 

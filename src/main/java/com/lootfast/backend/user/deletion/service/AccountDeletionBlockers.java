@@ -42,7 +42,7 @@ public class AccountDeletionBlockers {
                         """, userId));
         String ticketScope = """
                 from support_tickets t
-                where t.status in ('OPEN', 'IN_REVIEW')
+                where t.status <> 'DONE'
                   and (t.reporter_id = ?
                        or t.merchant_profile_id in (select id from merchant_profiles where user_id = ?)
                        or t.order_id in (select id from customer_orders where buyer_id = ?))
