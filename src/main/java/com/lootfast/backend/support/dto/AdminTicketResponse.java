@@ -14,11 +14,15 @@ public record AdminTicketResponse(
     Instant acknowledgedAt,
     String escalationReason,
     Instant escalatedAt) {
-  public static AdminTicketResponse from(SupportTicket t) {
+  /**
+   * @param linkedAccountCase ticket liên quan tới tài khoản cá nhân của một nhân viên nên thuộc
+   *     hàng đợi admin
+   */
+  public static AdminTicketResponse from(SupportTicket t, boolean linkedAccountCase) {
     User assignee = t.getAssignee();
     return new AdminTicketResponse(
         TicketResponse.from(t),
-        t.inAdminQueue(),
+        t.inAdminQueue() || linkedAccountCase,
         assignee == null ? null : assignee.getPublicId(),
         assignee == null ? null : (assignee.getFirstName() + " " + assignee.getLastName()).trim(),
         t.getAcknowledgedAt(),

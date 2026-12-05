@@ -21,6 +21,11 @@ public enum Permission {
     // --- Chỉ ADMIN ---
     /** Ticket chỉ admin xử lý: tranh chấp tiền, khiếu nại nhân viên, ticket bị chuyển lên. */
     SUPPORT_TICKET_ADMIN_QUEUE,
+    /**
+     * Ticket và đơn mở quán liên quan tới tài khoản cá nhân đã liên kết với một nhân viên. Không
+     * nhân viên nào xử lý việc của đồng nghiệp hay của chính mình; những việc này chuyển cho admin.
+     */
+    LINKED_ACCOUNT_CASES,
     /** Xem, khóa và mở khóa tài khoản người dùng. */
     ACCOUNT_MANAGE,
     /** Xem và duyệt yêu cầu xóa tài khoản. */

@@ -12,6 +12,8 @@ import com.lootfast.backend.merchant.application.entity.MerchantApplicationStatu
 import com.lootfast.backend.merchant.application.repository.MerchantApplicationRepository;
 import com.lootfast.backend.merchant.entity.MerchantProfile;
 import com.lootfast.backend.merchant.repository.MerchantProfileRepository;
+import com.lootfast.backend.security.Permission;
+import com.lootfast.backend.staff.repository.StaffAccountRepository;
 import com.lootfast.backend.user.entity.User;
 import com.lootfast.backend.user.entity.UserRole;
 import com.lootfast.backend.user.repository.UserRepository;
@@ -34,17 +36,20 @@ public class MerchantApplicationReviewService {
     private final MerchantApplicationRepository applicationRepository;
     private final MerchantProfileRepository merchantProfileRepository;
     private final PrivateImageStorage privateImageStorage;
+    private final StaffAccountRepository staffAccounts;
 
     public MerchantApplicationReviewService(
             UserRepository userRepository,
             MerchantApplicationRepository applicationRepository,
             MerchantProfileRepository merchantProfileRepository,
-            PrivateImageStorage privateImageStorage
+            PrivateImageStorage privateImageStorage,
+            StaffAccountRepository staffAccounts
     ) {
         this.userRepository = userRepository;
         this.applicationRepository = applicationRepository;
         this.merchantProfileRepository = merchantProfileRepository;
         this.privateImageStorage = privateImageStorage;
+        this.staffAccounts = staffAccounts;
     }
 
     @Transactional(readOnly = true)
@@ -54,16 +59,11 @@ public class MerchantApplicationReviewService {
             int page,
             int size
     ) {
-        requireReviewer(adminSubject);
-        Page<MerchantApplicationResponse> applications = applicationRepository
-                .findAllByStatus(
-                        status,
-                        PageRequest.of(
-                                page,
-                                size,
-                                Sort.by(Sort.Direction.DESC, "submittedAt")
-                        )
-                )
+        User reviewer = requireReviewer(adminSubject);
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "submittedAt"));
+        Page<MerchantApplicationResponse> applications = (reviewer.can(Permission.LINKED_ACCOUNT_CASES)
+                ? applicationRepository.findAllByStatus(status, pageable)
+                : applicationRepository.findAllByStatusExcludingStaffLinkedAccounts(status, pageable))
                 .map(MerchantApplicationResponse::from);
         return PagedResponse.from(applications);
     }
@@ -73,9 +73,10 @@ public class MerchantApplicationReviewService {
             String adminSubject,
             UUID applicationId
     ) {
-        requireReviewer(adminSubject);
+        User reviewer = requireReviewer(adminSubject);
         MerchantApplication application = applicationRepository.findByPublicId(applicationId)
                 .orElseThrow(this::applicationNotFound);
+        requireNotLinkedAccountCase(reviewer, application.getUser().getId());
         if (application.getLicenseStorageKey() == null
                 || application.getLicenseFormat() == null) {
             throw new ApiException(
@@ -108,6 +109,7 @@ public class MerchantApplicationReviewService {
         User admin = requireReviewer(adminSubject);
         LockedApplication locked = lockApplicantThenApplication(applicationId);
         MerchantApplication application = locked.application();
+        requireNotLinkedAccountCase(admin, locked.applicant().getId());
 
         if (application.getStatus() == MerchantApplicationStatus.APPROVED) {
             ensureMerchantAccess(locked.applicant(), application.getReviewedAt());
@@ -136,6 +138,7 @@ public class MerchantApplicationReviewService {
         User admin = requireReviewer(adminSubject);
         LockedApplication locked = lockApplicantThenApplication(applicationId);
         MerchantApplication application = locked.application();
+        requireNotLinkedAccountCase(admin, locked.applicant().getId());
 
         if (application.getStatus() == MerchantApplicationStatus.REJECTED) {
             return MerchantApplicationResponse.from(application);
@@ -179,10 +182,21 @@ public class MerchantApplicationReviewService {
                         ErrorCode.USER_NOT_FOUND,
                         "Authenticated user is no longer available"
                 ));
-        if (!user.can(com.lootfast.backend.security.Permission.MERCHANT_APPLICATION_REVIEW)) {
+        if (!user.can(Permission.MERCHANT_APPLICATION_REVIEW)) {
             throw new ApiException(ErrorCode.ACCESS_DENIED, "Access is denied");
         }
         return user;
+    }
+
+    /**
+     * Đơn của tài khoản cá nhân đã liên kết với nhân viên chỉ admin duyệt; người khác nhận 404 như
+     * thể đơn không tồn tại.
+     */
+    private void requireNotLinkedAccountCase(User reviewer, Long applicantUserId) {
+        if (!reviewer.can(Permission.LINKED_ACCOUNT_CASES)
+                && staffAccounts.existsByLinkedUserId(applicantUserId)) {
+            throw applicationNotFound();
+        }
     }
 
     private void requirePending(MerchantApplication application) {

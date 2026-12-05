@@ -20,6 +20,9 @@ import com.lootfast.backend.user.entity.User;
 import com.lootfast.backend.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -66,10 +69,18 @@ public class AdminTicketService {
       BackOfficeActor actor, TicketStatus status, int page, int size) {
     var pageable =
         PageRequest.of(page, size, Sort.by("createdAt").descending().and(Sort.by("id").descending()));
+    var result =
+        tickets.findQueue(
+            status, seesAdminQueue(actor), seesLinkedCases(actor), TicketCategory.ADMIN_ONLY, pageable);
+    // Một truy vấn cho cả trang thay vì một truy vấn mỗi ticket.
+    Set<Long> linked =
+        result.isEmpty()
+            ? Set.of()
+            : new HashSet<>(
+                tickets.findLinkedAccountTicketIds(
+                    result.getContent().stream().map(SupportTicket::getId).toList()));
     return PagedResponse.from(
-        tickets
-            .findQueue(status, seesAdminQueue(actor), TicketCategory.ADMIN_ONLY, pageable)
-            .map(AdminTicketResponse::from));
+        result.map(ticket -> AdminTicketResponse.from(ticket, linked.contains(ticket.getId()))));
   }
 
   @Transactional(readOnly = true)
@@ -80,7 +91,7 @@ public class AdminTicketService {
         events.findByTicketIdOrderByCreatedAtAscIdAsc(ticket.getId()).stream()
             .map(TicketEventResponse::from)
             .toList();
-    return new TicketDetailResponse(AdminTicketResponse.from(ticket), history);
+    return new TicketDetailResponse(response(ticket), history);
   }
 
   /** Nhận ticket ở hàng đợi; ghi người nhận. */
@@ -91,7 +102,7 @@ public class AdminTicketService {
     Instant now = clock.instant();
     ticket.acknowledge(actorRef(actor), now);
     record(ticket, actor, TicketEventAction.ACKNOWLEDGED, null, now);
-    return AdminTicketResponse.from(ticket);
+    return response(ticket);
   }
 
   @Transactional
@@ -101,7 +112,7 @@ public class AdminTicketService {
     Instant now = clock.instant();
     ticket.start(now);
     record(ticket, actor, TicketEventAction.STARTED, null, now);
-    return AdminTicketResponse.from(ticket);
+    return response(ticket);
   }
 
   /** Nhân viên chuyển ticket lên admin kèm lý do bắt buộc; mail báo admin sau khi commit. */
@@ -119,7 +130,7 @@ public class AdminTicketService {
     record(ticket, actor, TicketEventAction.ESCALATED, trimmed, now);
     User staff = actorRef(actor);
     mailer.ticketEscalated(ticket, (staff.getFirstName() + " " + staff.getLastName()).trim());
-    return AdminTicketResponse.from(ticket);
+    return response(ticket);
   }
 
   /** Người giữ trả ticket về hàng đợi để người khác nhận. */
@@ -130,7 +141,7 @@ public class AdminTicketService {
     Instant now = clock.instant();
     ticket.release(now);
     record(ticket, actor, TicketEventAction.RELEASED, null, now);
-    return AdminTicketResponse.from(ticket);
+    return response(ticket);
   }
 
   /**
@@ -147,16 +158,34 @@ public class AdminTicketService {
     String trimmed = note.trim();
     ticket.complete(actorRef(actor), outcome, trimmed, now);
     record(ticket, actor, TicketEventAction.COMPLETED, outcome + ": " + trimmed, now);
-    return AdminTicketResponse.from(ticket);
+    return response(ticket);
   }
 
   private static boolean seesAdminQueue(BackOfficeActor actor) {
     return actor.can(Permission.SUPPORT_TICKET_ADMIN_QUEUE);
   }
 
-  private static SupportTicket visible(BackOfficeActor actor, SupportTicket ticket) {
+  /** Nhân viên được gán quyền xử lý việc của tài khoản cá nhân liên kết với nhân viên hay không. */
+  private static boolean seesLinkedCases(BackOfficeActor actor) {
+    return actor.can(Permission.LINKED_ACCOUNT_CASES);
+  }
+
+  private boolean isLinkedAccountCase(SupportTicket ticket) {
+    return !tickets.findLinkedAccountTicketIds(List.of(ticket.getId())).isEmpty();
+  }
+
+  /**
+   * Ticket admin-only, đã chuyển admin, hoặc liên quan tới tài khoản cá nhân của nhân viên: người
+   * không có quyền tương ứng nhận 404 như thể ticket không tồn tại.
+   */
+  private SupportTicket visible(BackOfficeActor actor, SupportTicket ticket) {
     if (ticket.inAdminQueue() && !seesAdminQueue(actor)) throw notFound();
+    if (!seesLinkedCases(actor) && isLinkedAccountCase(ticket)) throw notFound();
     return ticket;
+  }
+
+  private AdminTicketResponse response(SupportTicket ticket) {
+    return AdminTicketResponse.from(ticket, isLinkedAccountCase(ticket));
   }
 
   private SupportTicket lockVisible(BackOfficeActor actor, UUID ticketId) {

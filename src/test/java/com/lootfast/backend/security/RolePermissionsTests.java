@@ -33,7 +33,8 @@ class RolePermissionsTests {
             Permission.SYSTEM_CONFIG,
             Permission.PREMIUM_MANAGE,
             Permission.STAFF_MANAGE,
-            Permission.SUPPORT_TICKET_ADMIN_QUEUE)) {
+            Permission.SUPPORT_TICKET_ADMIN_QUEUE,
+            Permission.LINKED_ACCOUNT_CASES)) {
       assertThat(RolePermissions.grants(List.of(UserRole.STAFF), adminOnly)).isFalse();
     }
   }

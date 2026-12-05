@@ -36,7 +36,8 @@ public interface SupportTicketRepository extends JpaRepository<SupportTicket, Lo
 
   /**
    * Hàng đợi back-office. Khi {@code adminQueue = false}, bỏ ticket loại admin-only và ticket đã
-   * chuyển admin.
+   * chuyển admin. Khi {@code linkedCases = false}, bỏ ticket liên quan tới tài khoản cá nhân đã
+   * liên kết với nhân viên (người mở, chủ quán hoặc người mua của đơn).
    */
   @EntityGraph(attributePaths = {"order", "merchant", "merchant.user", "assignee"})
   @Query(
@@ -46,12 +47,30 @@ public interface SupportTicketRepository extends JpaRepository<SupportTicket, Lo
         and (:adminQueue = true
              or (t.category not in :adminOnly
                  and t.status <> com.lootfast.backend.support.entity.TicketStatus.ESCALATED))
+        and (:linkedCases = true or not exists (
+             select 1 from StaffAccount s
+             where s.linkedUser.id = t.reporter.id
+                or s.linkedUser.id = (select m.user.id from MerchantProfile m where m.id = t.merchant.id)
+                or s.linkedUser.id = (select o.buyer.id from CustomerOrder o where o.id = t.order.id)))
       """)
   Page<SupportTicket> findQueue(
       @Param("status") TicketStatus status,
       @Param("adminQueue") boolean adminQueue,
+      @Param("linkedCases") boolean linkedCases,
       @Param("adminOnly") Collection<TicketCategory> adminOnly,
       Pageable pageable);
+
+  /** Id các ticket (trong {@code ids}) liên quan tới tài khoản cá nhân đã liên kết với nhân viên. */
+  @Query(
+      """
+      select t.id from SupportTicket t
+      where t.id in :ids and exists (
+             select 1 from StaffAccount s
+             where s.linkedUser.id = t.reporter.id
+                or s.linkedUser.id = (select m.user.id from MerchantProfile m where m.id = t.merchant.id)
+                or s.linkedUser.id = (select o.buyer.id from CustomerOrder o where o.id = t.order.id))
+      """)
+  java.util.List<Long> findLinkedAccountTicketIds(@Param("ids") Collection<Long> ids);
 
   boolean existsByOrderIdAndCategory(Long orderId, TicketCategory category);
 }
