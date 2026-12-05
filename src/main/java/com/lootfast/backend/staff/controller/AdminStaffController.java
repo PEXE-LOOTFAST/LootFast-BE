@@ -3,6 +3,8 @@ package com.lootfast.backend.staff.controller;
 import com.lootfast.backend.common.response.ApiResponse;
 import com.lootfast.backend.common.response.PagedResponse;
 import com.lootfast.backend.security.BackOfficeActor;
+import com.lootfast.backend.staff.audit.StaffAuditResponse;
+import com.lootfast.backend.staff.audit.StaffAuditService;
 import com.lootfast.backend.staff.dto.CreateStaffRequest;
 import com.lootfast.backend.staff.dto.StaffResponse;
 import com.lootfast.backend.staff.service.StaffAccountService;
@@ -31,9 +33,11 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasAuthority('PERM_STAFF_MANAGE')")
 public class AdminStaffController {
   private final StaffAccountService service;
+  private final StaffAuditService audit;
 
-  public AdminStaffController(StaffAccountService service) {
+  public AdminStaffController(StaffAccountService service, StaffAuditService audit) {
     this.service = service;
+    this.audit = audit;
   }
 
   @PostMapping
@@ -50,6 +54,17 @@ public class AdminStaffController {
       @RequestParam(defaultValue = "0") @Min(0) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
     return ApiResponse.success(service.list(page, size));
+  }
+
+  @GetMapping("/audit-log")
+  @Operation(
+      summary = "Audit log thao tác của nhân viên, mới nhất trước; lọc theo nhân viên",
+      security = @SecurityRequirement(name = "bearerAuth"))
+  public ApiResponse<PagedResponse<StaffAuditResponse>> auditLog(
+      @RequestParam(required = false) UUID actorId,
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size) {
+    return ApiResponse.success(audit.search(actorId, page, size));
   }
 
   @GetMapping("/{staffId}")

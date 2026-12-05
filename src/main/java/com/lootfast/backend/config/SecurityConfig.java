@@ -38,8 +38,12 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            CorsConfigurationSource corsConfigurationSource
+            CorsConfigurationSource corsConfigurationSource,
+            org.springframework.jdbc.core.JdbcTemplate jdbcTemplate,
+            java.time.Clock clock
     ) throws Exception {
+        // Không đăng ký filter làm bean để servlet container không chạy nó lần nữa ngoài security chain.
+        var staffAuditFilter = new com.lootfast.backend.staff.audit.StaffAuditFilter(jdbcTemplate, clock);
         return http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -88,9 +92,12 @@ public class SecurityConfig {
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
+                // Audit log thao tác của nhân viên, đứng trước cổng đổi mật khẩu để ghi cả request bị chặn.
+                .addFilterAfter(staffAuditFilter,
+                        org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
                 // Tài khoản dùng mật khẩu tạm chỉ được gọi API đổi mật khẩu.
                 .addFilterAfter(new com.lootfast.backend.security.PasswordChangeGate(apiSecurityErrorHandler),
-                        org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
+                        com.lootfast.backend.staff.audit.StaffAuditFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(apiSecurityErrorHandler)
                         .accessDeniedHandler(apiSecurityErrorHandler)

@@ -83,9 +83,11 @@ class FlywayPostgresMigrationIntegrationTests {
         // jobs with food-preference match reasons (V47) and the relaxed deal price
         // rule (V48), account deletion requests with account outbox mail (V49),
         // the deletion audit actions (V50), review reports (V51) and the support
-        // ticket workflow (V52) and staff accounts (V53), apply on V11.
-        assertEquals(42, result.migrationsExecuted);
+        // ticket workflow (V52), staff accounts (V53) and the staff audit log (V54),
+        // apply on V11.
+        assertEquals(43, result.migrationsExecuted);
         assertDealPriceRule(jdbcUrl);
+        assertStaffAuditLogIsAppendOnly(jdbcUrl, existingMerchant.userId());
         try (var connection = DriverManager.getConnection(jdbcUrl, USERNAME, PASSWORD);
              var statement = connection.createStatement();
              var rows = statement.executeQuery("""
@@ -315,6 +317,22 @@ class FlywayPostgresMigrationIntegrationTests {
             assertEquals(1, statement.executeUpdate(
                     "update deals set discounted_price = 50000 where name = 'Bánh mì đặc biệt'"
             ));
+        }
+    }
+
+    private void assertStaffAuditLogIsAppendOnly(String jdbcUrl, long actorUserId) throws Exception {
+        try (var connection = DriverManager.getConnection(jdbcUrl, USERNAME, PASSWORD);
+             var statement = connection.createStatement()) {
+            assertEquals(1, statement.executeUpdate(
+                    "insert into staff_audit_log (id, actor_user_id, actor_role, http_method, route,"
+                            + " target_id, response_status, created_at) values (gen_random_uuid(), "
+                            + actorUserId + ", 'STAFF', 'POST', '/api/v1/admin/tickets/{ticketId}/start',"
+                            + " 'x', 200, now())"
+            ));
+            assertThrows(SQLException.class, () -> statement.executeUpdate(
+                    "update staff_audit_log set response_status = 500"));
+            assertThrows(SQLException.class, () -> statement.executeUpdate(
+                    "delete from staff_audit_log"));
         }
     }
 
