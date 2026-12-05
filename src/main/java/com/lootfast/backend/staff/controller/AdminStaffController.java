@@ -6,6 +6,7 @@ import com.lootfast.backend.security.BackOfficeActor;
 import com.lootfast.backend.staff.audit.StaffAuditResponse;
 import com.lootfast.backend.staff.audit.StaffAuditService;
 import com.lootfast.backend.staff.dto.CreateStaffRequest;
+import com.lootfast.backend.staff.dto.DeactivateStaffRequest;
 import com.lootfast.backend.staff.dto.StaffResponse;
 import com.lootfast.backend.staff.service.StaffAccountService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -71,6 +72,18 @@ public class AdminStaffController {
   @Operation(summary = "Chi tiết nhân viên", security = @SecurityRequirement(name = "bearerAuth"))
   public ApiResponse<StaffResponse> get(@PathVariable UUID staffId) {
     return ApiResponse.success(service.get(staffId));
+  }
+
+  @PostMapping("/{staffId}/deactivate")
+  @Operation(
+      summary = "Vô hiệu hóa nhân viên: thu hồi mọi phiên ngay, trả ticket đang giữ về hàng đợi, giữ nguyên log",
+      security = @SecurityRequirement(name = "bearerAuth"))
+  public ApiResponse<StaffResponse> deactivate(
+      Authentication authentication,
+      @PathVariable UUID staffId,
+      @Valid @RequestBody DeactivateStaffRequest request) {
+    return ApiResponse.success(
+        service.deactivate(BackOfficeActor.of(authentication).userId(), staffId, request.reason()));
   }
 
   @PostMapping("/{staffId}/temporary-password")

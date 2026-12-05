@@ -6,6 +6,9 @@ import com.lootfast.backend.common.exception.ApiException;
 import com.lootfast.backend.common.exception.ErrorCode;
 import com.lootfast.backend.common.response.PagedResponse;
 import com.lootfast.backend.staff.dto.CreateStaffRequest;
+import com.lootfast.backend.support.service.AdminTicketService;
+import com.lootfast.backend.user.admin.entity.AccountAudit;
+import com.lootfast.backend.user.admin.repository.AccountAuditRepository;
 import com.lootfast.backend.staff.dto.StaffResponse;
 import com.lootfast.backend.staff.entity.StaffAccount;
 import com.lootfast.backend.staff.repository.StaffAccountRepository;
@@ -49,6 +52,8 @@ public class StaffAccountService {
   private final TemporaryPasswordGenerator passwords;
   private final EmailSender emailSender;
   private final TransactionTemplate transaction;
+  private final AdminTicketService tickets;
+  private final AccountAuditRepository accountAudits;
   private final Clock clock;
 
   public StaffAccountService(
@@ -59,6 +64,8 @@ public class StaffAccountService {
       TemporaryPasswordGenerator passwords,
       EmailSender emailSender,
       TransactionTemplate transaction,
+      AdminTicketService tickets,
+      AccountAuditRepository accountAudits,
       Clock clock) {
     this.users = users;
     this.staffAccounts = staffAccounts;
@@ -67,6 +74,8 @@ public class StaffAccountService {
     this.passwords = passwords;
     this.emailSender = emailSender;
     this.transaction = transaction;
+    this.tickets = tickets;
+    this.accountAudits = accountAudits;
     this.clock = clock;
   }
 
@@ -139,6 +148,31 @@ public class StaffAccountService {
 
     boolean sent = sendTemporaryPassword(updated, temporaryPassword, expiresAt);
     return withEmailResult(updated, sent);
+  }
+
+  /**
+   * Vô hiệu hóa nhân viên trong một transaction: khóa tài khoản (access token mất hiệu lực ngay vì
+   * {@code authentication_version} tăng), thu hồi mọi refresh token, trả ticket đang giữ về hàng
+   * đợi. Audit log và lịch sử ticket được giữ nguyên. Gọi lại khi đã vô hiệu hóa không làm gì thêm.
+   */
+  @Transactional
+  public StaffResponse deactivate(Long adminUserId, UUID staffId, String reason) {
+    // Khóa user trước ticket và session, cùng thứ tự với các thao tác ticket của nhân viên.
+    User staff = users.findByPublicIdForUpdate(staffId).orElseThrow(this::staffNotFound);
+    StaffAccount account =
+        staffAccounts.findWithUsersByUserId(staff.getId()).orElseThrow(this::staffNotFound);
+    if (staff.isLocked()) return StaffResponse.from(account);
+
+    Instant now = clock.instant();
+    String trimmed = reason.trim();
+    User admin = users.findById(adminUserId).orElseThrow(this::staffNotFound);
+    staff.lockAccount(trimmed, now);
+    sessions.revokeActiveSessions(staff.getId(), now);
+    tickets.releaseAllHeldBy(staff, admin, now);
+    accountAudits.save(
+        new AccountAudit(
+            staff.getPublicId(), admin.getPublicId(), "LOCK", "Vô hiệu hóa nhân viên: " + trimmed, now));
+    return StaffResponse.from(account);
   }
 
   @Transactional(readOnly = true)

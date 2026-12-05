@@ -27,6 +27,7 @@ import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -97,27 +98,30 @@ public class AdminTicketService {
   /** Nhận ticket ở hàng đợi; ghi người nhận. */
   @Transactional
   public AdminTicketResponse acknowledge(BackOfficeActor actor, UUID ticketId) {
+    User actorUser = lockActiveActor(actor);
     SupportTicket ticket = lockVisible(actor, ticketId);
     requireTransition(ticket, TicketStatus.ACKNOWLEDGED);
     Instant now = clock.instant();
-    ticket.acknowledge(actorRef(actor), now);
-    record(ticket, actor, TicketEventAction.ACKNOWLEDGED, null, now);
+    ticket.acknowledge(actorUser, now);
+    record(ticket, actorUser, TicketEventAction.ACKNOWLEDGED, null, now);
     return response(ticket);
   }
 
   @Transactional
   public AdminTicketResponse start(BackOfficeActor actor, UUID ticketId) {
+    User actorUser = lockActiveActor(actor);
     SupportTicket ticket = lockHeld(actor, ticketId);
     requireTransition(ticket, TicketStatus.IN_PROGRESS);
     Instant now = clock.instant();
     ticket.start(now);
-    record(ticket, actor, TicketEventAction.STARTED, null, now);
+    record(ticket, actorUser, TicketEventAction.STARTED, null, now);
     return response(ticket);
   }
 
   /** Nhân viên chuyển ticket lên admin kèm lý do bắt buộc; mail báo admin sau khi commit. */
   @Transactional
   public AdminTicketResponse escalate(BackOfficeActor actor, UUID ticketId, String reason) {
+    User actorUser = lockActiveActor(actor);
     SupportTicket ticket = lockHeld(actor, ticketId);
     if (ticket.getCategory().adminOnly()) {
       throw new ApiException(
@@ -127,20 +131,21 @@ public class AdminTicketService {
     Instant now = clock.instant();
     String trimmed = reason.trim();
     ticket.escalate(trimmed, now);
-    record(ticket, actor, TicketEventAction.ESCALATED, trimmed, now);
-    User staff = actorRef(actor);
-    mailer.ticketEscalated(ticket, (staff.getFirstName() + " " + staff.getLastName()).trim());
+    record(ticket, actorUser, TicketEventAction.ESCALATED, trimmed, now);
+    mailer.ticketEscalated(
+        ticket, (actorUser.getFirstName() + " " + actorUser.getLastName()).trim());
     return response(ticket);
   }
 
   /** Người giữ trả ticket về hàng đợi để người khác nhận. */
   @Transactional
   public AdminTicketResponse release(BackOfficeActor actor, UUID ticketId) {
+    User actorUser = lockActiveActor(actor);
     SupportTicket ticket = lockHeld(actor, ticketId);
     requireTransition(ticket, TicketStatus.NEW);
     Instant now = clock.instant();
     ticket.release(now);
-    record(ticket, actor, TicketEventAction.RELEASED, null, now);
+    record(ticket, actorUser, TicketEventAction.RELEASED, null, now);
     return response(ticket);
   }
 
@@ -151,13 +156,14 @@ public class AdminTicketService {
   @Transactional
   public AdminTicketResponse complete(
       BackOfficeActor actor, UUID ticketId, TicketOutcome outcome, String note) {
+    User actorUser = lockActiveActor(actor);
     SupportTicket ticket = lockVisible(actor, ticketId);
     if (ticket.getStatus() != TicketStatus.ESCALATED) requireHolder(actor, ticket);
     requireTransition(ticket, TicketStatus.DONE);
     Instant now = clock.instant();
     String trimmed = note.trim();
-    ticket.complete(actorRef(actor), outcome, trimmed, now);
-    record(ticket, actor, TicketEventAction.COMPLETED, outcome + ": " + trimmed, now);
+    ticket.complete(actorUser, outcome, trimmed, now);
+    record(ticket, actorUser, TicketEventAction.COMPLETED, outcome + ": " + trimmed, now);
     return response(ticket);
   }
 
@@ -218,18 +224,37 @@ public class AdminTicketService {
     return new ApiException(ErrorCode.TICKET_NOT_FOUND, "Ticket was not found");
   }
 
-  private User actorRef(BackOfficeActor actor) {
-    return users
-        .findById(actor.userId())
-        .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, "User is unavailable"));
+  /**
+   * Khóa đọc dòng user của người thao tác <em>trước</em> khi khóa ticket, rồi kiểm tra tài khoản
+   * còn hoạt động. Vô hiệu hóa nhân viên khóa ghi cùng dòng này rồi mới trả ticket về hàng đợi, nên
+   * một thao tác nhận ticket chạy song song hoặc xong trước (và ticket được trả lại), hoặc chờ rồi
+   * bị từ chối. Thứ tự khóa luôn là user rồi ticket nên không gây deadlock.
+   */
+  private User lockActiveActor(BackOfficeActor actor) {
+    User user =
+        users
+            .findByIdForShare(actor.userId())
+            .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, "User is unavailable"));
+    if (user.isLocked()) throw new ApiException(ErrorCode.ACCOUNT_LOCKED);
+    return user;
+  }
+
+  /**
+   * Trả mọi ticket {@code staff} đang giữ về hàng đợi khi nhân viên bị vô hiệu hóa. Lịch sử ghi
+   * admin thực hiện. Caller phải đang khóa ghi dòng user của {@code staff}.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int releaseAllHeldBy(User staff, User admin, Instant now) {
+    List<SupportTicket> held = tickets.findHeldForUpdate(staff.getId());
+    for (SupportTicket ticket : held) {
+      ticket.release(now);
+      record(ticket, admin, TicketEventAction.RELEASED, "Nhân viên giữ ticket đã bị vô hiệu hóa", now);
+    }
+    return held.size();
   }
 
   private void record(
-      SupportTicket ticket,
-      BackOfficeActor actor,
-      TicketEventAction action,
-      String note,
-      Instant now) {
-    events.save(new TicketEvent(ticket, actorRef(actor), action, note, now));
+      SupportTicket ticket, User actor, TicketEventAction action, String note, Instant now) {
+    events.save(new TicketEvent(ticket, actor, action, note, now));
   }
 }

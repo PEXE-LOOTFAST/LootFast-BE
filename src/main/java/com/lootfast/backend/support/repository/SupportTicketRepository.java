@@ -72,5 +72,17 @@ public interface SupportTicketRepository extends JpaRepository<SupportTicket, Lo
       """)
   java.util.List<Long> findLinkedAccountTicketIds(@Param("ids") Collection<Long> ids);
 
+  /** Ticket một người đang giữ, khóa để trả về hàng đợi. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      select t from SupportTicket t
+      where t.assignee.id = :assigneeId
+        and t.status in (com.lootfast.backend.support.entity.TicketStatus.ACKNOWLEDGED,
+                         com.lootfast.backend.support.entity.TicketStatus.IN_PROGRESS)
+      order by t.id
+      """)
+  java.util.List<SupportTicket> findHeldForUpdate(@Param("assigneeId") Long assigneeId);
+
   boolean existsByOrderIdAndCategory(Long orderId, TicketCategory category);
 }

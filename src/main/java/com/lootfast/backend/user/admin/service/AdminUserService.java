@@ -69,6 +69,9 @@ public class AdminUserService {
       throw new ApiException(ErrorCode.ACCOUNT_ACTION_FORBIDDEN,"Cannot lock/unlock an ADMIN account");
     if(target.isDeleted())
       throw new ApiException(ErrorCode.ACCOUNT_ACTION_FORBIDDEN,"Cannot lock/unlock a deleted account");
+    // Nhân viên đi qua luồng vô hiệu hóa riêng để ticket đang giữ được trả về hàng đợi.
+    if(target.hasRole(UserRole.STAFF))
+      throw new ApiException(ErrorCode.ACCOUNT_ACTION_FORBIDDEN,"Use staff deactivation for STAFF accounts");
     if(target.isLocked()==lock)return AdminUserResponse.from(target);
     if(target.hasRole(UserRole.MERCHANT))merchants.findByUserIdForUpdate(target.getId());
     var now=clock.instant();
