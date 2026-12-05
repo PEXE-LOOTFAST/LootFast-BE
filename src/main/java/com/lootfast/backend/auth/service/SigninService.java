@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.Locale;
 
 @Service
@@ -20,15 +21,18 @@ public class SigninService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthSessionService authSessionService;
+    private final Clock clock;
 
     public SigninService(UserRepository userRepository,
                          PasswordEncoder passwordEncoder,
                          JwtService jwtService,
-                         AuthSessionService authSessionService) {
+                         AuthSessionService authSessionService,
+                         Clock clock) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.authSessionService = authSessionService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -49,6 +53,11 @@ public class SigninService {
         if (user.getStatus() == com.lootfast.backend.user.entity.UserStatus.UNVERIFIED) {
             throw new ApiException(ErrorCode.ACCOUNT_NOT_VERIFIED,
                     "Please verify your email before signing in");
+        }
+
+        if (user.isPasswordExpired(clock.instant())) {
+            throw new ApiException(ErrorCode.TEMPORARY_PASSWORD_EXPIRED,
+                    "Temporary password has expired. Ask an admin to send a new one");
         }
 
         JwtService.IssuedToken token = jwtService.issueAccessToken(user);

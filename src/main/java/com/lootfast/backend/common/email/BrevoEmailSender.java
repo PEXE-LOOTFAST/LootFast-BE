@@ -14,6 +14,9 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.nio.charset.StandardCharsets;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.text.NumberFormat;
 import java.util.List;
 import java.util.Locale;
@@ -162,7 +165,7 @@ class BrevoEmailSender implements EmailSender, QueuedEmailSender {
         send(request, "OTP");
     }
 
-    private void send(BrevoEmailRequest request, String logCategory) {
+    private boolean send(BrevoEmailRequest request, String logCategory) {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
                 BrevoEmailResponse response = restClient.post()
@@ -178,11 +181,11 @@ class BrevoEmailSender implements EmailSender, QueuedEmailSender {
 
                 log.info("{} email accepted by Brevo, messageId={}",
                         logCategory, sanitizeForLog(response.messageId()));
-                return;
+                return true;
             } catch (RestClientResponseException exception) {
                 if (attempt < MAX_ATTEMPTS && exception.getStatusCode().is5xxServerError()) {
                     if (!backoffBeforeRetry(attempt)) {
-                        return;
+                        return false;
                     }
                     continue;
                 }
@@ -191,22 +194,55 @@ class BrevoEmailSender implements EmailSender, QueuedEmailSender {
                         logCategory,
                         exception.getStatusCode().value()
                 );
-                return;
+                return false;
             } catch (ResourceAccessException exception) {
                 if (attempt < MAX_ATTEMPTS) {
                     if (!backoffBeforeRetry(attempt)) {
-                        return;
+                        return false;
                     }
                     continue;
                 }
                 log.error("Brevo {} request failed after {} attempts",
                         logCategory, attempt, exception);
-                return;
+                return false;
             } catch (RestClientException exception) {
                 log.error("Brevo {} request failed", logCategory, exception);
-                return;
+                return false;
             }
         }
+        return false;
+    }
+
+    private static final DateTimeFormatter EXPIRY = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")
+            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+    @Override
+    public boolean sendStaffTemporaryPassword(
+            String to, String fullName, String temporaryPassword, Instant expiresAt) {
+        String body = """
+                <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto">
+                  <h2>Tài khoản nhân viên LootFast</h2>
+                  <p>Xin chào %s,</p>
+                  <p>Tài khoản nhân viên của bạn đã được tạo với email <strong>%s</strong>.</p>
+                  <p>Mật khẩu tạm:</p>
+                  <h2 style="letter-spacing:2px;font-family:monospace">%s</h2>
+                  <p>Mật khẩu tạm hết hạn lúc <strong>%s</strong> (giờ Việt Nam). Lần đăng nhập đầu
+                     tiên, bạn phải đổi mật khẩu trước khi dùng được chức năng khác.</p>
+                  <p>Tài khoản nhân viên chỉ đăng nhập bằng email và mật khẩu, không dùng Google.</p>
+                  <p style="color:#888;font-size:12px">Không chuyển tiếp email này cho người khác.</p>
+                </div>
+                """.formatted(
+                HtmlUtils.htmlEscape(fullName),
+                HtmlUtils.htmlEscape(to),
+                HtmlUtils.htmlEscape(temporaryPassword),
+                EXPIRY.format(expiresAt));
+        return send(new BrevoEmailRequest(
+                new Sender(properties.fromName(), properties.fromEmail()),
+                List.of(new Recipient(to)),
+                "LootFast — Tài khoản nhân viên và mật khẩu tạm",
+                body,
+                Map.of("idempotencyKey", UUID.randomUUID().toString()),
+                List.of("staff-invitation")), "staff-invitation");
     }
 
     private boolean backoffBeforeRetry(int attempt) {

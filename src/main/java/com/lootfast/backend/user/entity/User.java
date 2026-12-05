@@ -78,6 +78,13 @@ public class User {
     @Column(name="authentication_version", nullable=false)
     private long authenticationVersion;
 
+    /** Đăng nhập bằng mật khẩu tạm: mọi API bị chặn trừ đổi mật khẩu cho tới khi đổi xong. */
+    @Column(name="password_change_required", nullable=false)
+    private boolean passwordChangeRequired;
+    /** Hạn của mật khẩu tạm; null khi mật khẩu do chính người dùng đặt. */
+    @Column(name="password_expires_at")
+    private Instant passwordExpiresAt;
+
     public boolean isLocked(){return lockedAt!=null;}
     public Instant getLockedAt(){return lockedAt;}
     public String getLockReason(){return lockReason;}
@@ -222,8 +229,40 @@ public class User {
         authenticationVersion++;
     }
 
+    /**
+     * Người dùng tự đặt mật khẩu. Nếu đang dùng mật khẩu tạm thì gỡ yêu cầu đổi mật khẩu và làm
+     * mất hiệu lực mọi token cũ (token đó mang trạng thái "phải đổi mật khẩu").
+     */
     public void changePassword(String passwordHash) {
         this.passwordHash = passwordHash;
+        if (passwordChangeRequired || passwordExpiresAt != null) {
+            passwordChangeRequired = false;
+            passwordExpiresAt = null;
+            authenticationVersion++;
+        }
+    }
+
+    /**
+     * Cấp mật khẩu tạm (tạo nhân viên hoặc gửi lại). Mọi phiên và token cũ mất hiệu lực; lần đăng
+     * nhập kế tiếp phải đổi mật khẩu.
+     */
+    public void issueTemporaryPassword(String passwordHash, Instant expiresAt) {
+        this.passwordHash = passwordHash;
+        this.passwordChangeRequired = true;
+        this.passwordExpiresAt = expiresAt;
+        authenticationVersion++;
+    }
+
+    public boolean isPasswordChangeRequired() {
+        return passwordChangeRequired;
+    }
+
+    public Instant getPasswordExpiresAt() {
+        return passwordExpiresAt;
+    }
+
+    public boolean isPasswordExpired(Instant now) {
+        return passwordExpiresAt != null && !now.isBefore(passwordExpiresAt);
     }
 
     /**

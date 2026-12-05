@@ -40,7 +40,8 @@ class SigninServiceTests {
                 userRepository,
                 passwordEncoder,
                 jwtService,
-                authSessionService
+                authSessionService,
+                java.time.Clock.systemUTC()
         );
     }
 

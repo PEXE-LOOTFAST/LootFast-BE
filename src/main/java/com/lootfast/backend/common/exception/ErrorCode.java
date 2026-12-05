@@ -23,6 +23,16 @@ public enum ErrorCode {
     SOCIAL_IDENTITY_CONFLICT(HttpStatus.CONFLICT),
     /** Tài khoản nội bộ (ADMIN/STAFF) chỉ đăng nhập bằng email và mật khẩu. */
     SOCIAL_LOGIN_NOT_ALLOWED(HttpStatus.FORBIDDEN),
+    /** Mật khẩu tạm đã quá 72 giờ; admin phải gửi lại mật khẩu tạm mới. */
+    TEMPORARY_PASSWORD_EXPIRED(HttpStatus.FORBIDDEN),
+    /** Email nhân viên phải có dạng ten@lootfast.id.vn. */
+    STAFF_EMAIL_DOMAIN_INVALID(HttpStatus.BAD_REQUEST),
+    STAFF_NOT_FOUND(HttpStatus.NOT_FOUND),
+    /** Nhân viên đã tự đặt mật khẩu; dùng quên mật khẩu thay vì gửi lại mật khẩu tạm. */
+    STAFF_PASSWORD_ALREADY_CHANGED(HttpStatus.CONFLICT),
+    LINKED_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND),
+    /** Tài khoản liên kết không hợp lệ: tài khoản nội bộ, đã xóa hoặc đã liên kết với nhân viên khác. */
+    LINKED_ACCOUNT_INVALID(HttpStatus.CONFLICT),
 
     // --- User ---
     USER_NOT_FOUND(HttpStatus.UNAUTHORIZED),
