@@ -73,7 +73,8 @@ public class SigninService {
                 user.getLastName(),
                 user.getEmail(),
                 user.getRole(),
-                user.getRoles()
+                user.getRoles(),
+                user.isPasswordChangeRequired()
         );
     }
 }

@@ -88,6 +88,9 @@ public class SecurityConfig {
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
+                // Tài khoản dùng mật khẩu tạm chỉ được gọi API đổi mật khẩu.
+                .addFilterAfter(new com.lootfast.backend.security.PasswordChangeGate(apiSecurityErrorHandler),
+                        org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(apiSecurityErrorHandler)
                         .accessDeniedHandler(apiSecurityErrorHandler)

@@ -39,7 +39,7 @@ class SigninControllerTests {
         SigninResponse response = new SigninResponse(
                 "access-token", "refresh-token", "Bearer", 900, 2_592_000,
                 "Kien", "Nguyen Van", "kien@gmail.com", UserRole.BUYER,
-                Set.of(UserRole.BUYER)
+                Set.of(UserRole.BUYER), false
         );
         when(signinService.signin(any())).thenReturn(response);
 

@@ -14,6 +14,8 @@ public record SigninResponse(
         String lastName,
         String email,
         UserRole role,
-        Set<UserRole> roles
+        Set<UserRole> roles,
+        /** true: chỉ được gọi API đổi mật khẩu cho tới khi đổi xong (mật khẩu tạm của nhân viên). */
+        boolean passwordChangeRequired
 ) {
 }

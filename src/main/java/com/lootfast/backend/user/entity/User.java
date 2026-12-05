@@ -253,6 +253,11 @@ public class User {
         authenticationVersion++;
     }
 
+    /** Làm mất hiệu lực mọi access token đã cấp (JWT mang auth_version cũ bị từ chối). */
+    public void invalidateIssuedTokens() {
+        authenticationVersion++;
+    }
+
     public boolean isPasswordChangeRequired() {
         return passwordChangeRequired;
     }

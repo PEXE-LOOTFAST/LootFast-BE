@@ -25,6 +25,13 @@ public enum ErrorCode {
     SOCIAL_LOGIN_NOT_ALLOWED(HttpStatus.FORBIDDEN),
     /** Mật khẩu tạm đã quá 72 giờ; admin phải gửi lại mật khẩu tạm mới. */
     TEMPORARY_PASSWORD_EXPIRED(HttpStatus.FORBIDDEN),
+    /** Đang dùng mật khẩu tạm: chỉ được gọi API đổi mật khẩu. */
+    PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN),
+    CURRENT_PASSWORD_INCORRECT(HttpStatus.BAD_REQUEST),
+    /** Mật khẩu mới phải khác mật khẩu hiện tại. */
+    PASSWORD_UNCHANGED(HttpStatus.BAD_REQUEST),
+    /** Tài khoản chỉ đăng nhập bằng mạng xã hội, chưa có mật khẩu để đổi. */
+    PASSWORD_NOT_SET(HttpStatus.CONFLICT),
     /** Email nhân viên phải có dạng ten@lootfast.id.vn. */
     STAFF_EMAIL_DOMAIN_INVALID(HttpStatus.BAD_REQUEST),
     STAFF_NOT_FOUND(HttpStatus.NOT_FOUND),
