@@ -5,6 +5,7 @@ import static org.mockito.Mockito.when;
 
 import com.lootfast.backend.common.exception.ApiException;
 import com.lootfast.backend.common.exception.ErrorCode;
+import com.lootfast.backend.security.BackOfficeActor;
 import com.lootfast.backend.support.dto.TicketDetailResponse;
 import com.lootfast.backend.support.dto.TicketResponse;
 import com.lootfast.backend.support.entity.SupportTicket;
@@ -43,12 +44,14 @@ class AdminTicketServiceTests {
   @MockitoBean Clock clock;
 
   User admin;
+  User staff;
   User buyer;
 
   @BeforeEach
   void setup() {
     when(clock.instant()).thenReturn(NOW);
     admin = user("Admin", UserRole.ADMIN);
+    staff = user("Staff", UserRole.STAFF);
     buyer = user("Buyer", UserRole.BUYER);
   }
 
@@ -62,7 +65,7 @@ class AdminTicketServiceTests {
     assertEquals(TicketStatus.RESOLVED, resolved.status());
     assertEquals("Đã liên hệ cửa hàng, hoàn tất", resolved.resolutionNote());
 
-    TicketDetailResponse detail = service.getDetail(id);
+    TicketDetailResponse detail = service.getDetail(adminId(), id);
     assertEquals(3, detail.history().size()); // CREATED, STATUS_CHANGED, RESOLVED
     assertEquals(TicketEventAction.CREATED, detail.history().get(0).action());
     assertEquals(TicketEventAction.STATUS_CHANGED, detail.history().get(1).action());
@@ -94,29 +97,58 @@ class AdminTicketServiceTests {
     UUID toReject = openTicket();
     service.reject(adminId(), toReject, "x");
 
-    assertEquals(1, service.list(TicketStatus.OPEN, 0, 20).totalElements());
-    assertEquals(1, service.list(TicketStatus.REJECTED, 0, 20).totalElements());
-    assertEquals(2, service.list(null, 0, 20).totalElements());
+    assertEquals(1, service.list(adminId(), TicketStatus.OPEN, 0, 20).totalElements());
+    assertEquals(1, service.list(adminId(), TicketStatus.REJECTED, 0, 20).totalElements());
+    assertEquals(2, service.list(adminId(), null, 0, 20).totalElements());
   }
 
   @Test
   void detailUnknownTicketFails() {
     ApiException e =
-        assertThrows(ApiException.class, () -> service.getDetail(UUID.randomUUID()));
+        assertThrows(ApiException.class, () -> service.getDetail(adminId(), UUID.randomUUID()));
     assertEquals(ErrorCode.TICKET_NOT_FOUND, e.getErrorCode());
   }
 
+  @Test
+  void staffQueueHidesPaymentDisputesAndStaffComplaints() {
+    UUID normal = openTicket();
+    UUID dispute = openTicket(TicketCategory.PAYMENT_DISPUTE);
+    UUID complaint = openTicket(TicketCategory.STAFF_COMPLAINT);
+
+    assertEquals(1, service.list(staff(), null, 0, 20).totalElements());
+    assertEquals(1, service.list(staff(), TicketStatus.OPEN, 0, 20).totalElements());
+    assertEquals(3, service.list(adminId(), null, 0, 20).totalElements());
+
+    service.getDetail(staff(), normal);
+    for (UUID hidden : new UUID[] {dispute, complaint}) {
+      ApiException detail =
+          assertThrows(ApiException.class, () -> service.getDetail(staff(), hidden));
+      assertEquals(ErrorCode.TICKET_NOT_FOUND, detail.getErrorCode());
+      ApiException action = assertThrows(ApiException.class, () -> service.review(staff(), hidden));
+      assertEquals(ErrorCode.TICKET_NOT_FOUND, action.getErrorCode());
+    }
+    assertEquals(TicketStatus.IN_REVIEW, service.review(adminId(), dispute).status());
+  }
+
   private UUID openTicket() {
+    return openTicket(TicketCategory.OTHER);
+  }
+
+  private UUID openTicket(TicketCategory category) {
     SupportTicket ticket =
         tickets.saveAndFlush(
             new SupportTicket(
-                buyer, TicketOrigin.BUYER, TicketCategory.OTHER, null, null, "title", "desc", NOW));
+                buyer, TicketOrigin.BUYER, category, null, null, "title", "desc", NOW));
     events.save(new TicketEvent(ticket, buyer, TicketEventAction.CREATED, null, NOW));
     return ticket.getPublicId();
   }
 
-  private String adminId() {
-    return admin.getId().toString();
+  private BackOfficeActor adminId() {
+    return BackOfficeActor.of(admin);
+  }
+
+  private BackOfficeActor staff() {
+    return BackOfficeActor.of(staff);
   }
 
   private User user(String first, UserRole role) {

@@ -3,10 +3,13 @@ package com.lootfast.backend.support.service;
 import com.lootfast.backend.common.exception.ApiException;
 import com.lootfast.backend.common.exception.ErrorCode;
 import com.lootfast.backend.common.response.PagedResponse;
+import com.lootfast.backend.security.BackOfficeActor;
+import com.lootfast.backend.security.Permission;
 import com.lootfast.backend.support.dto.TicketDetailResponse;
 import com.lootfast.backend.support.dto.TicketEventResponse;
 import com.lootfast.backend.support.dto.TicketResponse;
 import com.lootfast.backend.support.entity.SupportTicket;
+import com.lootfast.backend.support.entity.TicketCategory;
 import com.lootfast.backend.support.entity.TicketEvent;
 import com.lootfast.backend.support.entity.TicketEventAction;
 import com.lootfast.backend.support.entity.TicketStatus;
@@ -23,7 +26,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Admin phân loại, quyết định và đóng ticket (070); mọi thao tác ghi lịch sử bất biến (074). */
+/**
+ * Back-office phân loại, quyết định và đóng ticket (070); mọi thao tác ghi lịch sử bất biến (074).
+ *
+ * <p>Ticket thuộc {@link TicketCategory#ADMIN_ONLY} chỉ hiện với người có {@link
+ * Permission#SUPPORT_TICKET_ADMIN_QUEUE}. Người khác nhận 404 như thể ticket không tồn tại, để
+ * nhân viên không biết có khiếu nại nào về mình.
+ */
 @Service
 public class AdminTicketService {
   private final SupportTicketRepository tickets;
@@ -43,17 +52,25 @@ public class AdminTicketService {
   }
 
   @Transactional(readOnly = true)
-  public PagedResponse<TicketResponse> list(TicketStatus status, int page, int size) {
+  public PagedResponse<TicketResponse> list(
+      BackOfficeActor actor, TicketStatus status, int page, int size) {
     var pageable =
         PageRequest.of(page, size, Sort.by("createdAt").descending().and(Sort.by("id").descending()));
-    Page<SupportTicket> result =
-        status == null ? tickets.findAllWithRefs(pageable) : tickets.findByStatus(status, pageable);
+    Page<SupportTicket> result;
+    if (seesAdminQueue(actor)) {
+      result = status == null ? tickets.findAllWithRefs(pageable) : tickets.findByStatus(status, pageable);
+    } else {
+      result =
+          status == null
+              ? tickets.findByCategoryNotIn(TicketCategory.ADMIN_ONLY, pageable)
+              : tickets.findByStatusAndCategoryNotIn(status, TicketCategory.ADMIN_ONLY, pageable);
+    }
     return PagedResponse.from(result.map(TicketResponse::from));
   }
 
   @Transactional(readOnly = true)
-  public TicketDetailResponse getDetail(UUID ticketId) {
-    SupportTicket ticket = requireTicket(ticketId);
+  public TicketDetailResponse getDetail(BackOfficeActor actor, UUID ticketId) {
+    SupportTicket ticket = requireTicket(actor, ticketId);
     var history =
         events.findByTicketIdOrderByCreatedAtAscIdAsc(ticket.getId()).stream()
             .map(TicketEventResponse::from)
@@ -62,49 +79,55 @@ public class AdminTicketService {
   }
 
   @Transactional
-  public TicketResponse review(String adminSubject, UUID ticketId) {
-    SupportTicket ticket = requireTransitionable(ticketId, TicketStatus.IN_REVIEW);
+  public TicketResponse review(BackOfficeActor actor, UUID ticketId) {
+    SupportTicket ticket = requireTransitionable(actor, ticketId, TicketStatus.IN_REVIEW);
     Instant now = clock.instant();
     ticket.markInReview(now);
-    record(ticket, adminSubject, TicketEventAction.STATUS_CHANGED, null, now);
+    record(ticket, actor, TicketEventAction.STATUS_CHANGED, null, now);
     return TicketResponse.from(ticket);
   }
 
   @Transactional
-  public TicketResponse resolve(String adminSubject, UUID ticketId, String note) {
-    SupportTicket ticket = requireTransitionable(ticketId, TicketStatus.RESOLVED);
+  public TicketResponse resolve(BackOfficeActor actor, UUID ticketId, String note) {
+    SupportTicket ticket = requireTransitionable(actor, ticketId, TicketStatus.RESOLVED);
     Instant now = clock.instant();
     ticket.resolve(note, now);
-    record(ticket, adminSubject, TicketEventAction.RESOLVED, note, now);
+    record(ticket, actor, TicketEventAction.RESOLVED, note, now);
     return TicketResponse.from(ticket);
   }
 
   @Transactional
-  public TicketResponse reject(String adminSubject, UUID ticketId, String note) {
-    SupportTicket ticket = requireTransitionable(ticketId, TicketStatus.REJECTED);
+  public TicketResponse reject(BackOfficeActor actor, UUID ticketId, String note) {
+    SupportTicket ticket = requireTransitionable(actor, ticketId, TicketStatus.REJECTED);
     Instant now = clock.instant();
     ticket.reject(note, now);
-    record(ticket, adminSubject, TicketEventAction.REJECTED, note, now);
+    record(ticket, actor, TicketEventAction.REJECTED, note, now);
     return TicketResponse.from(ticket);
   }
 
   @Transactional
-  public TicketResponse close(String adminSubject, UUID ticketId) {
-    SupportTicket ticket = requireTransitionable(ticketId, TicketStatus.CLOSED);
+  public TicketResponse close(BackOfficeActor actor, UUID ticketId) {
+    SupportTicket ticket = requireTransitionable(actor, ticketId, TicketStatus.CLOSED);
     Instant now = clock.instant();
     ticket.close(now);
-    record(ticket, adminSubject, TicketEventAction.CLOSED, null, now);
+    record(ticket, actor, TicketEventAction.CLOSED, null, now);
     return TicketResponse.from(ticket);
   }
 
-  private SupportTicket requireTicket(UUID ticketId) {
+  private static boolean seesAdminQueue(BackOfficeActor actor) {
+    return actor.can(Permission.SUPPORT_TICKET_ADMIN_QUEUE);
+  }
+
+  private SupportTicket requireTicket(BackOfficeActor actor, UUID ticketId) {
     return tickets
         .findByPublicId(ticketId)
+        .filter(ticket -> !ticket.getCategory().adminOnly() || seesAdminQueue(actor))
         .orElseThrow(() -> new ApiException(ErrorCode.TICKET_NOT_FOUND, "Ticket was not found"));
   }
 
-  private SupportTicket requireTransitionable(UUID ticketId, TicketStatus target) {
-    SupportTicket ticket = requireTicket(ticketId);
+  private SupportTicket requireTransitionable(
+      BackOfficeActor actor, UUID ticketId, TicketStatus target) {
+    SupportTicket ticket = requireTicket(actor, ticketId);
     if (!ticket.getStatus().canTransitionTo(target))
       throw new ApiException(
           ErrorCode.INVALID_TICKET_TRANSITION,
@@ -114,18 +137,11 @@ public class AdminTicketService {
 
   private void record(
       SupportTicket ticket,
-      String adminSubject,
+      BackOfficeActor actor,
       TicketEventAction action,
       String note,
       Instant now) {
-    events.save(new TicketEvent(ticket, admin(adminSubject), action, note, now));
-  }
-
-  private User admin(String subject) {
-    try {
-      return users.getReferenceById(Long.valueOf(subject));
-    } catch (NumberFormatException | NullPointerException e) {
-      throw new ApiException(ErrorCode.USER_NOT_FOUND, "Admin is unavailable");
-    }
+    User actorRef = users.getReferenceById(actor.userId());
+    events.save(new TicketEvent(ticket, actorRef, action, note, now));
   }
 }
