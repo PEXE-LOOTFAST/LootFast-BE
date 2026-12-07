@@ -1,6 +1,7 @@
 package com.lootfast.backend.auth.service;
 
 import com.lootfast.backend.auth.otp.OtpCheckResult;
+import com.lootfast.backend.auth.otp.OtpPurpose;
 import com.lootfast.backend.auth.otp.OtpStore;
 import com.lootfast.backend.auth.otp.ResendPermit;
 import com.lootfast.backend.common.email.EmailSender;
@@ -26,6 +27,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Optional;
 
 @Service
 class OtpServiceImpl implements OtpService {
@@ -118,6 +120,29 @@ class OtpServiceImpl implements OtpService {
         String otp = generateOtp();
         otpStore.saveOtp(normalizedEmail, hmac(otp));
         emailSender.sendSignupOtp(normalizedEmail, otp);
+    }
+
+    @Override
+    public Optional<String> issueOtp(OtpPurpose purpose, String email) {
+        String normalizedEmail = normalize(email);
+        if (otpStore.reserveResend(purpose, normalizedEmail, MAX_RESENDS) != ResendPermit.ALLOWED) {
+            return Optional.empty();
+        }
+        String otp = generateOtp();
+        otpStore.saveOtp(purpose, normalizedEmail, hmac(otp));
+        return Optional.of(otp);
+    }
+
+    @Override
+    public void consumeOtp(OtpPurpose purpose, String email, String otp) {
+        String normalizedEmail = normalize(email);
+        String candidate = otp == null ? "" : otp.trim();
+        OtpCheckResult result = otpStore.checkOtp(purpose, normalizedEmail, hmac(candidate), MAX_ATTEMPTS);
+        if (result.status() != OtpCheckResult.Status.MATCH) {
+            throw new ApiException(ErrorCode.OTP_INVALID, "OTP is invalid or has expired");
+        }
+        // Xóa ngay khi khớp: mã chỉ dùng một lần kể cả khi transaction của caller rollback.
+        otpStore.deleteOtp(purpose, normalizedEmail);
     }
 
     private void deleteOtpAfterCommit(String email) {

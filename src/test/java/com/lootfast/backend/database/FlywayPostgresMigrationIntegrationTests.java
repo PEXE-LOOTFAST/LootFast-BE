@@ -81,8 +81,9 @@ class FlywayPostgresMigrationIntegrationTests {
         // the merchant review flag, merchant sanctions, support tickets, store
         // reviews (V45), the buyer pickup-slot columns (V46), the deal-match
         // jobs with food-preference match reasons (V47) and the relaxed deal price
-        // rule (V48), apply on V11.
-        assertEquals(37, result.migrationsExecuted);
+        // rule (V48), account deletion requests with account outbox mail (V49),
+        // the deletion audit actions (V50) and review reports (V51), apply on V11.
+        assertEquals(40, result.migrationsExecuted);
         assertDealPriceRule(jdbcUrl);
         try (var connection = DriverManager.getConnection(jdbcUrl, USERNAME, PASSWORD);
              var statement = connection.createStatement();

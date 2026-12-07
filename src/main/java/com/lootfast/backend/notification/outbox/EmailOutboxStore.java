@@ -38,7 +38,7 @@ public class EmailOutboxStore {
               """
               select e.id, e.recipient_email, e.subject, e.html_body, e.attempt_count,
                      e.preference_category, n.recipient_user_id,n.deal_public_id
-              from email_outbox e join notifications n on n.public_id = e.notification_id
+              from email_outbox e left join notifications n on n.public_id = e.notification_id
               where (e.status = 'PENDING' and e.next_attempt_at <= ?)
                  or (e.status = 'PROCESSING' and e.locked_until <= ?)
               order by e.next_attempt_at, e.created_at, e.id
@@ -52,7 +52,7 @@ public class EmailOutboxStore {
                       rs.getString("html_body"),
                       rs.getInt("attempt_count"),
                       EmailPreferenceCategory.valueOf(rs.getString("preference_category")),
-                      rs.getLong("recipient_user_id"),
+                      rs.getObject("recipient_user_id", Long.class),
                       rs.getObject("deal_public_id", UUID.class)),
               Timestamp.from(now),
               Timestamp.from(now));
@@ -70,6 +70,7 @@ public class EmailOutboxStore {
             "update email_outbox set status='FAILED', locked_until=null, lock_token=null,"
                 + " last_error_code='ATTEMPTS_EXHAUSTED' where id=?",
             row.id());
+        redactFinishedAccountEmail(row.id());
         continue;
       }
       UUID token = UUID.randomUUID();
@@ -87,6 +88,8 @@ public class EmailOutboxStore {
   }
 
   private boolean enabled(Candidate row) {
+    // Mail giao dịch của tài khoản luôn được gửi, kể cả khi tài khoản vừa bị ẩn danh hóa.
+    if (row.category() == EmailPreferenceCategory.ACCOUNT) return true;
     if (!Boolean.TRUE.equals(
         jdbc.queryForObject(
             "select exists(select 1 from users where id=? and locked_at is null and"
@@ -103,6 +106,7 @@ public class EmailOutboxStore {
       case BUYER_ORDER_UPDATES -> preference.isBuyerOrderUpdatesEnabled();
       case MERCHANT_ORDER_UPDATES -> preference.isMerchantOrderUpdatesEnabled();
       case PICKUP_REMINDERS -> preference.isPickupRemindersEnabled();
+      case ACCOUNT -> true;
     };
   }
 
@@ -121,7 +125,8 @@ public class EmailOutboxStore {
             seconds + java.util.concurrent.ThreadLocalRandom.current().nextLong(seconds / 5 + 1));
     if (result.retryAfter() != null && result.retryAfter().compareTo(delay) > 0)
       delay = result.retryAfter();
-    return jdbc.update(
+    boolean recorded =
+        jdbc.update(
             """
             update email_outbox set status=?, next_attempt_at=?, sent_at=?,
                 locked_until=null, lock_token=null, last_error_code=?
@@ -135,6 +140,20 @@ public class EmailOutboxStore {
             job.token(),
             Timestamp.from(now))
         == 1;
+    if (recorded && !"PENDING".equals(status)) redactFinishedAccountEmail(job.id());
+    return recorded;
+  }
+
+  /**
+   * Mail tài khoản có thể chứa OTP hoặc địa chỉ email của tài khoản đã bị xóa. Khi đã gửi xong
+   * (hoặc thất bại hẳn) thì không cần giữ nội dung và người nhận nữa.
+   */
+  private void redactFinishedAccountEmail(UUID id) {
+    jdbc.update(
+        "update email_outbox set recipient_email='redacted@deleted.invalid', html_body='',"
+            + " subject='[redacted]' where id=? and preference_category='ACCOUNT'"
+            + " and status in ('SENT','FAILED','CANCELLED')",
+        id);
   }
 
   @Transactional(readOnly = true)

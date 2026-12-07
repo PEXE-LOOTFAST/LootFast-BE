@@ -5,11 +5,14 @@ import java.time.Instant;
 import java.util.UUID;
 public final class ReviewResponses {
   private ReviewResponses() {}
+  /** Tên hiển thị thay cho tác giả đã xóa tài khoản. */
+  public static final String DELETED_AUTHOR_NAME = "Người dùng đã xóa";
+
   public record PublicReview(UUID reviewId, UUID merchantId, String authorName, int rating,
       String comment, Instant createdAt, String merchantReply, Instant repliedAt) {
     public static PublicReview from(StoreReview r) {
       return new PublicReview(r.getPublicId(), r.getMerchant().getUser().getPublicId(),
-          r.getBuyer().getFirstName(), r.getRating(), r.getComment(), r.getCreatedAt(), r.getReply(), r.getRepliedAt());
+          r.getBuyer().isDeleted() ? DELETED_AUTHOR_NAME : r.getBuyer().getFirstName(), r.getRating(), r.getComment(), r.getCreatedAt(), r.getReply(), r.getRepliedAt());
     }
   }
   public record ManagedReview(PublicReview review, UUID orderId, boolean hidden) {

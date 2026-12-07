@@ -67,6 +67,8 @@ public class AdminUserService {
     User target=users.findByPublicIdForUpdate(id).orElseThrow(()->new ApiException(ErrorCode.USER_NOT_FOUND));
     if(target.getId().equals(actor.getId())||target.hasRole(UserRole.ADMIN))
       throw new ApiException(ErrorCode.ACCOUNT_ACTION_FORBIDDEN,"Cannot lock/unlock an ADMIN account");
+    if(target.isDeleted())
+      throw new ApiException(ErrorCode.ACCOUNT_ACTION_FORBIDDEN,"Cannot lock/unlock a deleted account");
     if(target.isLocked()==lock)return AdminUserResponse.from(target);
     if(target.hasRole(UserRole.MERCHANT))merchants.findByUserIdForUpdate(target.getId());
     var now=clock.instant();

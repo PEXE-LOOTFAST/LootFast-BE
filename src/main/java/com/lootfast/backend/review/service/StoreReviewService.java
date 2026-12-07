@@ -103,11 +103,25 @@ public class StoreReviewService {
   public ManagedReview visibility(String subject, UUID id, @Valid Visibility request) {
     var admin = actor(subject, UserRole.ADMIN);
     var review = locked(id);
-    if (review.isHidden() != request.hidden()) {
-      review.setHidden(request.hidden());
-      moderation.save(new ReviewModerationEvent(review, admin, request.hidden(), request.reason().strip(), now()));
-    }
+    moderate(admin, review, request.hidden(), request.reason());
     return ManagedReview.from(review);
+  }
+
+  /**
+   * Đổi trạng thái hiển thị và ghi {@link ReviewModerationEvent}. Caller phải giữ khóa đánh giá
+   * ({@link #lockForModeration}) và đã kiểm tra quyền admin. Không đổi gì nếu trạng thái đã đúng.
+   */
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+  public void moderate(User admin, StoreReview review, boolean hidden, String reason) {
+    if (review.isHidden() != hidden) {
+      review.setHidden(hidden);
+      moderation.save(new ReviewModerationEvent(review, admin, hidden, reason.strip(), now()));
+    }
+  }
+
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+  public StoreReview lockForModeration(UUID id) {
+    return locked(id);
   }
 
   @Transactional(readOnly = true)

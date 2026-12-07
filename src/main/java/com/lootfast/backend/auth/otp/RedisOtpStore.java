@@ -14,10 +14,6 @@ class RedisOtpStore implements OtpStore {
     private static final Duration COOLDOWN_TTL = Duration.ofSeconds(60);
     private static final Duration RESEND_WINDOW_TTL = Duration.ofMinutes(15);
 
-    private static final String OTP_PREFIX = "otp:register:";
-    private static final String COOLDOWN_PREFIX = "otp:resend:cooldown:";
-    private static final String RESEND_COUNT_PREFIX = "otp:resend:count:";
-
     private static final long CHECK_MATCH = 0;
     private static final long CHECK_EXPIRED = -1;
     private static final long CHECK_EXHAUSTED = -2;
@@ -77,20 +73,20 @@ class RedisOtpStore implements OtpStore {
     }
 
     @Override
-    public void saveOtp(String email, String otpHash) {
+    public void saveOtp(OtpPurpose purpose, String email, String otpHash) {
         redis.execute(
                 SAVE_OTP_SCRIPT,
-                List.of(otpKey(email)),
+                List.of(purpose.otpKey(email)),
                 otpHash,
                 String.valueOf(OTP_TTL.toSeconds())
         );
     }
 
     @Override
-    public boolean saveInitialOtpIfAllowed(String email, String otpHash) {
+    public boolean saveInitialOtpIfAllowed(OtpPurpose purpose, String email, String otpHash) {
         Long result = redis.execute(
                 SAVE_INITIAL_OTP_SCRIPT,
-                List.of(otpKey(email), cooldownKey(email)),
+                List.of(purpose.otpKey(email), purpose.cooldownKey(email)),
                 otpHash,
                 String.valueOf(OTP_TTL.toSeconds()),
                 String.valueOf(COOLDOWN_TTL.toSeconds())
@@ -99,10 +95,10 @@ class RedisOtpStore implements OtpStore {
     }
 
     @Override
-    public OtpCheckResult checkOtp(String email, String otpHash, int maxAttempts) {
+    public OtpCheckResult checkOtp(OtpPurpose purpose, String email, String otpHash, int maxAttempts) {
         Long result = redis.execute(
                 CHECK_OTP_SCRIPT,
-                List.of(otpKey(email)),
+                List.of(purpose.otpKey(email)),
                 otpHash,
                 String.valueOf(maxAttempts)
         );
@@ -119,10 +115,10 @@ class RedisOtpStore implements OtpStore {
     }
 
     @Override
-    public ResendPermit reserveResend(String email, int maxResends) {
+    public ResendPermit reserveResend(OtpPurpose purpose, String email, int maxResends) {
         Long result = redis.execute(
                 RESERVE_RESEND_SCRIPT,
-                List.of(cooldownKey(email), resendCountKey(email)),
+                List.of(purpose.cooldownKey(email), purpose.resendCountKey(email)),
                 String.valueOf(COOLDOWN_TTL.toSeconds()),
                 String.valueOf(RESEND_WINDOW_TTL.toSeconds()),
                 String.valueOf(maxResends)
@@ -137,19 +133,8 @@ class RedisOtpStore implements OtpStore {
     }
 
     @Override
-    public void deleteOtp(String email) {
-        redis.delete(otpKey(email));
+    public void deleteOtp(OtpPurpose purpose, String email) {
+        redis.delete(purpose.otpKey(email));
     }
 
-    private String otpKey(String email) {
-        return OTP_PREFIX + email;
-    }
-
-    private String cooldownKey(String email) {
-        return COOLDOWN_PREFIX + email;
-    }
-
-    private String resendCountKey(String email) {
-        return RESEND_COUNT_PREFIX + email;
-    }
 }
