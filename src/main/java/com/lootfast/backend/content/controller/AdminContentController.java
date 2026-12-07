@@ -19,7 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/admin")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_SYSTEM_CONFIG')")
 @Validated
 @Tag(name = "Admin content", description = "Danh mục, banner và tài liệu có phiên bản")
 @SecurityRequirement(name = "bearerAuth")

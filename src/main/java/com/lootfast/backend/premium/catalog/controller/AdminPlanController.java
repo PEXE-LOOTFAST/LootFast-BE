@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/premium")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_PREMIUM_MANAGE')")
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Admin Premium plans", description = "Cấu hình phiên bản gói; chưa tạo thanh toán")
 public class AdminPlanController {

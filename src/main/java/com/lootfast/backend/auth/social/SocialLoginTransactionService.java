@@ -52,6 +52,7 @@ public class SocialLoginTransactionService {
                 .orElse(null);
         if (existingIdentity != null) {
             User user = existingIdentity.getUser();
+            rejectBackOffice(user);
             if (user.isLocked()) throw new ApiException(ErrorCode.ACCOUNT_LOCKED);
             existingIdentity.recordLogin(identity.email(), clock.instant());
             user.getRoles();
@@ -63,6 +64,7 @@ public class SocialLoginTransactionService {
             validateRegistrationConsent(request);
             user = createSocialUser(identity, request);
         } else {
+            rejectBackOffice(user);
             if (user.isLocked()) throw new ApiException(ErrorCode.ACCOUNT_LOCKED);
             if (user.getStatus() != UserStatus.VERIFIED) {
                 if (user.getStatus() != UserStatus.UNVERIFIED
@@ -95,6 +97,17 @@ public class SocialLoginTransactionService {
         ));
         user.getRoles();
         return user;
+    }
+
+    /**
+     * ADMIN và STAFF chỉ đăng nhập bằng mật khẩu do LootFast quản lý: không liên kết Google để
+     * việc vô hiệu hóa, đổi mật khẩu lần đầu và audit luôn đi qua một đường duy nhất.
+     */
+    private static void rejectBackOffice(User user) {
+        if (user.isBackOfficeAccount()) {
+            throw new ApiException(ErrorCode.SOCIAL_LOGIN_NOT_ALLOWED,
+                    "Staff and admin accounts must sign in with email and password");
+        }
     }
 
     private User createSocialUser(

@@ -54,6 +54,7 @@ class SupportTicketServiceTests {
   @Autowired DealRepository deals;
   @Autowired OrderRepository orders;
   @Autowired SupportTicketService service;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   @MockitoBean Clock clock;
   @MockitoBean ImageStorage imageStorage;
@@ -86,7 +87,7 @@ class SupportTicketServiceTests {
             null,
             null);
 
-    assertEquals(TicketStatus.OPEN, t.status());
+    assertEquals(TicketStatus.NEW, t.status());
     assertEquals(TicketOrigin.BUYER, t.origin());
     assertEquals(TicketCategory.PAYMENT_DISPUTE, t.category());
     assertEquals(order.getPublicId(), t.orderId());
@@ -109,6 +110,28 @@ class SupportTicketServiceTests {
     assertEquals(TicketOrigin.BUYER, t.origin());
     assertNull(t.orderId());
     assertNull(t.storeId());
+    assertEquals(
+        java.util.List.of("support@lootfast.id.vn"),
+        jdbc.queryForList("select recipient_email from email_outbox", String.class));
+  }
+
+  @Test
+  void adminOnlyTicketNotifiesAdminsInsteadOfSupportInbox() {
+    User admin = user("Admin", "One", UserRole.ADMIN);
+    user("Staff", "One", UserRole.STAFF);
+
+    service.create(
+        buyer.getId().toString(),
+        TicketCategory.STAFF_COMPLAINT,
+        "Khiếu nại nhân viên",
+        "Nhân viên trả lời thiếu lịch sự",
+        null,
+        null,
+        null);
+
+    assertEquals(
+        java.util.List.of(admin.getEmail()),
+        jdbc.queryForList("select recipient_email from email_outbox", String.class));
   }
 
   @Test

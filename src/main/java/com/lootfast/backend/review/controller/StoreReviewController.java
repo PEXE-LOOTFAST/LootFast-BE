@@ -55,20 +55,20 @@ public class StoreReviewController {
   public ApiResponse<ManagedReview> reply(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID reviewId, @Valid @RequestBody Reply request) {
     return ApiResponse.success(service.reply(jwt.getSubject(), reviewId, request));
   }
-  @GetMapping("/admin/reviews") @PreAuthorize("hasRole('ADMIN')")
+  @GetMapping("/admin/reviews") @PreAuthorize("hasAuthority('PERM_REVIEW_MODERATE')")
   @SecurityRequirement(name = "bearerAuth")
   @Operation(summary = "Admin xem đánh giá để kiểm duyệt")
   public ApiResponse<PagedResponse<ManagedReview>> adminList(@AuthenticationPrincipal Jwt jwt,
       @RequestParam(defaultValue="0") @Min(0) int page, @RequestParam(defaultValue="20") @Min(1) @Max(50) int size) {
     return ApiResponse.success(service.adminList(jwt.getSubject(), page, size));
   }
-  @PutMapping("/admin/reviews/{reviewId}/visibility") @PreAuthorize("hasRole('ADMIN')")
+  @PutMapping("/admin/reviews/{reviewId}/visibility") @PreAuthorize("hasAuthority('PERM_REVIEW_MODERATE')")
   @SecurityRequirement(name = "bearerAuth")
   @Operation(summary = "Ẩn/hiện đánh giá với lý do; lưu lịch sử thay đổi")
   public ApiResponse<ManagedReview> visibility(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID reviewId, @Valid @RequestBody Visibility request) {
     return ApiResponse.success(service.visibility(jwt.getSubject(), reviewId, request));
   }
-  @GetMapping("/admin/reviews/{reviewId}/moderation-history") @PreAuthorize("hasRole('ADMIN')")
+  @GetMapping("/admin/reviews/{reviewId}/moderation-history") @PreAuthorize("hasAuthority('PERM_REVIEW_MODERATE')")
   @SecurityRequirement(name = "bearerAuth")
   @Operation(summary = "Lịch sử ẩn/hiện đánh giá, chỉ admin được đọc")
   public ApiResponse<PagedResponse<Moderation>> history(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID reviewId,

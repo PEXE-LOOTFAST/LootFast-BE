@@ -11,7 +11,6 @@ import com.lootfast.backend.user.deletion.entity.AccountDeletionSource;
 import com.lootfast.backend.user.deletion.entity.AccountDeletionStatus;
 import com.lootfast.backend.user.deletion.repository.AccountDeletionRequestRepository;
 import com.lootfast.backend.user.entity.User;
-import com.lootfast.backend.user.entity.UserRole;
 import com.lootfast.backend.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -109,8 +108,8 @@ public class AccountDeletionService {
     }
 
     private AccountDeletionRequest createOrGetPending(User user, AccountDeletionSource source, String reason) {
-        if (user.hasRole(UserRole.ADMIN)) {
-            throw new ApiException(ErrorCode.ACCESS_DENIED, "Admin accounts cannot request self-deletion");
+        if (user.isBackOfficeAccount()) {
+            throw new ApiException(ErrorCode.ACCESS_DENIED, "Back-office accounts cannot request self-deletion");
         }
         // Caller giữ khóa dòng users, nên hai yêu cầu đồng thời (app + web) không tạo được hai PENDING.
         Optional<AccountDeletionRequest> pending =
@@ -126,7 +125,7 @@ public class AccountDeletionService {
     }
 
     private boolean eligible(User user) {
-        return !user.hasRole(UserRole.ADMIN) && !user.isDeleted();
+        return !user.isBackOfficeAccount() && !user.isDeleted();
     }
 
     private Instant now() {

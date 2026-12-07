@@ -31,6 +31,7 @@ public class PaymentDisputeService {
   private final SupportTicketRepository tickets;
   private final TicketEventRepository events;
   private final OrderNotificationService notifications;
+  private final TicketMailer mailer;
   private final Clock clock;
 
   public PaymentDisputeService(
@@ -38,11 +39,13 @@ public class PaymentDisputeService {
       SupportTicketRepository tickets,
       TicketEventRepository events,
       OrderNotificationService notifications,
+      TicketMailer mailer,
       Clock clock) {
     this.orders = orders;
     this.tickets = tickets;
     this.events = events;
     this.notifications = notifications;
+    this.mailer = mailer;
     this.clock = clock;
   }
 
@@ -78,6 +81,7 @@ public class PaymentDisputeService {
             now);
     tickets.saveAndFlush(ticket);
     events.save(new TicketEvent(ticket, null, TicketEventAction.CREATED, "Hệ thống tự mở", now));
+    mailer.ticketCreated(ticket);
     notifications.remindMerchantToConfirmTransfer(order);
   }
 }

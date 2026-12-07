@@ -37,7 +37,7 @@ public class ApiSecurityErrorHandler implements AuthenticationEntryPoint, Access
         write(response, ErrorCode.ACCESS_DENIED, "Access is denied");
     }
 
-    private void write(HttpServletResponse response, ErrorCode code, String message)
+    public void write(HttpServletResponse response, ErrorCode code, String message)
             throws IOException {
         ApiResponse<Void> body = ApiResponse.error(ApiError.of(code.name(), message));
         response.setStatus(code.getStatus().value());

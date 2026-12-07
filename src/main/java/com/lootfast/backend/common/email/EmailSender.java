@@ -1,6 +1,7 @@
 package com.lootfast.backend.common.email;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 public interface EmailSender {
@@ -18,4 +19,15 @@ public interface EmailSender {
             BigDecimal originalPrice,
             BigDecimal discountedPrice
     );
+
+    /**
+     * Gửi mật khẩu tạm cho tài khoản nhân viên mới, đồng bộ và chỉ một lần.
+     *
+     * <p>Mật khẩu chỉ đi qua bộ nhớ tới nhà cung cấp mail: không đưa vào outbox, không ghi log.
+     * Nếu gửi thất bại, admin dùng chức năng gửi lại để cấp mật khẩu tạm mới.
+     *
+     * @return {@code true} nếu nhà cung cấp mail đã nhận thư
+     */
+    boolean sendStaffTemporaryPassword(
+            String to, String fullName, String temporaryPassword, Instant expiresAt);
 }

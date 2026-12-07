@@ -6,7 +6,6 @@ import com.lootfast.backend.admin.report.repository.SystemReportRepository;
 import com.lootfast.backend.common.exception.ApiException;
 import com.lootfast.backend.common.exception.ErrorCode;
 import com.lootfast.backend.user.entity.User;
-import com.lootfast.backend.user.entity.UserRole;
 import com.lootfast.backend.user.entity.UserStatus;
 import com.lootfast.backend.user.repository.UserRepository;
 import java.math.BigDecimal;
@@ -59,7 +58,7 @@ public class SystemReportService {
     }
     var user =
         users.findByIdWithRoles(id).orElseThrow(() -> new ApiException(ErrorCode.ACCESS_DENIED));
-    if (!user.hasRole(UserRole.ADMIN) || user.isLocked() || user.getStatus() != UserStatus.VERIFIED)
+    if (!user.can(com.lootfast.backend.security.Permission.SYSTEM_REPORT_VIEW) || user.isLocked() || user.getStatus() != UserStatus.VERIFIED)
       throw new ApiException(ErrorCode.ACCESS_DENIED);
     return user;
   }

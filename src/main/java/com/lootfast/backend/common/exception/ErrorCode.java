@@ -21,6 +21,25 @@ public enum ErrorCode {
     SOCIAL_LOGIN_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE),
     SOCIAL_LOGIN_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
     SOCIAL_IDENTITY_CONFLICT(HttpStatus.CONFLICT),
+    /** Tài khoản nội bộ (ADMIN/STAFF) chỉ đăng nhập bằng email và mật khẩu. */
+    SOCIAL_LOGIN_NOT_ALLOWED(HttpStatus.FORBIDDEN),
+    /** Mật khẩu tạm đã quá 72 giờ; admin phải gửi lại mật khẩu tạm mới. */
+    TEMPORARY_PASSWORD_EXPIRED(HttpStatus.FORBIDDEN),
+    /** Đang dùng mật khẩu tạm: chỉ được gọi API đổi mật khẩu. */
+    PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN),
+    CURRENT_PASSWORD_INCORRECT(HttpStatus.BAD_REQUEST),
+    /** Mật khẩu mới phải khác mật khẩu hiện tại. */
+    PASSWORD_UNCHANGED(HttpStatus.BAD_REQUEST),
+    /** Tài khoản chỉ đăng nhập bằng mạng xã hội, chưa có mật khẩu để đổi. */
+    PASSWORD_NOT_SET(HttpStatus.CONFLICT),
+    /** Email nhân viên phải có dạng ten@lootfast.id.vn. */
+    STAFF_EMAIL_DOMAIN_INVALID(HttpStatus.BAD_REQUEST),
+    STAFF_NOT_FOUND(HttpStatus.NOT_FOUND),
+    /** Nhân viên đã tự đặt mật khẩu; dùng quên mật khẩu thay vì gửi lại mật khẩu tạm. */
+    STAFF_PASSWORD_ALREADY_CHANGED(HttpStatus.CONFLICT),
+    LINKED_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND),
+    /** Tài khoản liên kết không hợp lệ: tài khoản nội bộ, đã xóa hoặc đã liên kết với nhân viên khác. */
+    LINKED_ACCOUNT_INVALID(HttpStatus.CONFLICT),
 
     // --- User ---
     USER_NOT_FOUND(HttpStatus.UNAUTHORIZED),
@@ -129,6 +148,8 @@ public enum ErrorCode {
     TICKET_EVIDENCE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE),
     TICKET_EVIDENCE_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY),
     INVALID_TICKET_TRANSITION(HttpStatus.CONFLICT),
+    /** Ticket đang do nhân viên khác giữ. */
+    TICKET_HELD_BY_OTHER(HttpStatus.CONFLICT),
 
     INVALID_REPORT_RANGE(HttpStatus.BAD_REQUEST),
 

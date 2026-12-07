@@ -3,10 +3,12 @@ package com.lootfast.backend.support.dto;
 import com.lootfast.backend.support.entity.SupportTicket;
 import com.lootfast.backend.support.entity.TicketCategory;
 import com.lootfast.backend.support.entity.TicketOrigin;
+import com.lootfast.backend.support.entity.TicketOutcome;
 import com.lootfast.backend.support.entity.TicketStatus;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Ticket như người mở ticket thấy; không chứa thông tin xử lý nội bộ. */
 public record TicketResponse(
     UUID ticketId,
     TicketOrigin origin,
@@ -17,6 +19,7 @@ public record TicketResponse(
     String description,
     String evidenceImageUrl,
     TicketStatus status,
+    TicketOutcome outcome,
     String resolutionNote,
     Instant createdAt) {
   public static TicketResponse from(SupportTicket t) {
@@ -30,6 +33,7 @@ public record TicketResponse(
         t.getDescription(),
         t.getEvidenceImageUrl(),
         t.getStatus(),
+        t.getOutcome(),
         t.getResolutionNote(),
         t.getCreatedAt());
   }

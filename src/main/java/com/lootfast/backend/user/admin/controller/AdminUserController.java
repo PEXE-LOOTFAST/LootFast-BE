@@ -16,7 +16,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 @RestController
 @Validated
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_ACCOUNT_MANAGE')")
 @SecurityRequirement(name="bearerAuth")
 @Tag(name="Admin users",description="Tìm kiếm và khóa/mở khóa tài khoản")
 @RequestMapping("/api/v1/admin/users")
