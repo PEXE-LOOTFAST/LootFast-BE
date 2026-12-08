@@ -83,9 +83,9 @@ class FlywayPostgresMigrationIntegrationTests {
         // jobs with food-preference match reasons (V47) and the relaxed deal price
         // rule (V48), account deletion requests with account outbox mail (V49),
         // the deletion audit actions (V50), review reports (V51) and the support
-        // ticket workflow (V52), staff accounts (V53) and the staff audit log (V54),
-        // apply on V11.
-        assertEquals(43, result.migrationsExecuted);
+        // ticket workflow (V52), staff accounts (V53), the staff audit log (V54) and
+        // the staff invitation email (V55), apply on V11.
+        assertEquals(44, result.migrationsExecuted);
         assertDealPriceRule(jdbcUrl);
         assertStaffAuditLogIsAppendOnly(jdbcUrl, existingMerchant.userId());
         try (var connection = DriverManager.getConnection(jdbcUrl, USERNAME, PASSWORD);

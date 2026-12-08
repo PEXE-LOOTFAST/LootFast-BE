@@ -61,8 +61,8 @@ class StaffConflictOfInterestTests {
     colleague = user(UserRole.STAFF, "@lootfast.id.vn");
     personal = user(UserRole.BUYER, "@gmail.com");
     stranger = user(UserRole.BUYER, "@gmail.com");
-    staffAccounts.saveAndFlush(new StaffAccount(staff, personal, admin, Instant.now()));
-    staffAccounts.saveAndFlush(new StaffAccount(colleague, null, admin, Instant.now()));
+    staffAccounts.saveAndFlush(new StaffAccount(staff, personal, admin, null, Instant.now()));
+    staffAccounts.saveAndFlush(new StaffAccount(colleague, null, admin, null, Instant.now()));
   }
 
   @Test

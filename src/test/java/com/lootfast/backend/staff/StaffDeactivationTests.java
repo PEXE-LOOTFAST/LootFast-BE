@@ -65,7 +65,7 @@ class StaffDeactivationTests {
     admin = user(UserRole.ADMIN, UUID.randomUUID() + "@lootfast.id.vn", "{noop}x");
     staff = user(UserRole.STAFF, "phuc@lootfast.id.vn", passwordEncoder.encode(PASSWORD));
     buyer = user(UserRole.BUYER, UUID.randomUUID() + "@gmail.com", "{noop}x");
-    staffAccounts.saveAndFlush(new StaffAccount(staff, null, admin, Instant.now()));
+    staffAccounts.saveAndFlush(new StaffAccount(staff, null, admin, null, Instant.now()));
   }
 
   @Test
