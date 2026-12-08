@@ -54,16 +54,16 @@ class StaffFirstLoginTests {
 
   @BeforeEach
   void setup() {
-    when(emailSender.sendStaffTemporaryPassword(anyString(), anyString(), anyString(), any()))
+    when(emailSender.sendStaffTemporaryPassword(anyString(), anyString(), anyString(), anyString(), any()))
         .thenReturn(true);
     User admin =
         users.saveAndFlush(
             new User(
                 "Admin", "One", UUID.randomUUID() + "@lootfast.id.vn", null, "{noop}x",
                 UserRole.ADMIN, UserStatus.VERIFIED));
-    staffAccounts.create(admin.getId(), new CreateStaffRequest(STAFF_EMAIL, "Lan", "Trần", null));
+    staffAccounts.create(admin.getId(), new CreateStaffRequest(STAFF_EMAIL, "Lan", "Trần", null, null));
     ArgumentCaptor<String> password = ArgumentCaptor.forClass(String.class);
-    verify(emailSender).sendStaffTemporaryPassword(anyString(), anyString(), password.capture(), any());
+    verify(emailSender).sendStaffTemporaryPassword(anyString(), anyString(), anyString(), password.capture(), any());
     temporaryPassword = password.getValue();
   }
 
