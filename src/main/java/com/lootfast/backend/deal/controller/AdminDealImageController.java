@@ -23,7 +23,7 @@ import java.util.UUID;
 @Tag(name = "Admin - Deal images", description = "Gỡ ảnh deal vi phạm")
 @RestController
 @RequestMapping("/api/v1/admin/deal-images")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_DEAL_IMAGE_MODERATE')")
 @SecurityRequirement(name = "bearerAuth")
 public class AdminDealImageController {
 

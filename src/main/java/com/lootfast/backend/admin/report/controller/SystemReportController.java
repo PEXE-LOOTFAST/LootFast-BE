@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/reports")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_SYSTEM_REPORT_VIEW')")
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Admin reports", description = "Báo cáo toàn hệ thống")
 public class SystemReportController {

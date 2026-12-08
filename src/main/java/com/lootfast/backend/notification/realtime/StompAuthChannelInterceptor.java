@@ -73,6 +73,9 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         } catch (JwtException exception) {
             throw new MessageDeliveryException("Invalid or expired access token");
         }
+        if (com.lootfast.backend.security.PasswordChangeGate.requiresChange(jwt)) {
+            throw new MessageDeliveryException("Change the temporary password first");
+        }
         var authorities = roleConverter.convert(jwt).getAuthorities();
         // Principal name = user id (JWT subject); user destinations are addressed by this value.
         accessor.setUser(new JwtAuthenticationToken(jwt, authorities, jwt.getSubject()));

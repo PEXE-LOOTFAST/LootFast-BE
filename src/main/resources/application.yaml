@@ -116,6 +116,9 @@ storage:
     api-secret: ${CLOUDINARY_API_SECRET:}
 
 lootfast:
+  # Hộp thư hỗ trợ chung nhận mail báo ticket mới (ticket admin-only chỉ báo cho admin).
+  support:
+    inbox-email: ${SUPPORT_INBOX_EMAIL:support@lootfast.id.vn}
   # Realtime notifications (STOMP over WebSocket at /ws). REDIS relays events between
   # instances via Redis pub/sub; LOCAL delivers only inside this process.
   realtime:

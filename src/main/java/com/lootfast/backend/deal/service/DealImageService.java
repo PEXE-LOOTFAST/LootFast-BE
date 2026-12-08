@@ -196,7 +196,7 @@ public class DealImageService {
             UUID imageId,
             String reason
     ) {
-        User admin = access.requireAdmin(subject);
+        User admin = access.requirePermission(subject, com.lootfast.backend.security.Permission.DEAL_IMAGE_MODERATE);
         RemovedImage result = transactions.execute(status -> {
             DealImage readable = imageRepository.findByPublicId(imageId)
                     .orElseThrow(this::imageNotFound);

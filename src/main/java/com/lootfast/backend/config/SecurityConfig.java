@@ -2,6 +2,7 @@ package com.lootfast.backend.config;
 
 import com.lootfast.backend.security.ApiSecurityErrorHandler;
 import com.lootfast.backend.security.JwtRoleConverter;
+import com.lootfast.backend.security.Permission;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,8 +38,12 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            CorsConfigurationSource corsConfigurationSource
+            CorsConfigurationSource corsConfigurationSource,
+            org.springframework.jdbc.core.JdbcTemplate jdbcTemplate,
+            java.time.Clock clock
     ) throws Exception {
+        // Không đăng ký filter làm bean để servlet container không chạy nó lần nữa ngoài security chain.
+        var staffAuditFilter = new com.lootfast.backend.staff.audit.StaffAuditFilter(jdbcTemplate, clock);
         return http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -46,8 +51,8 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/v1/admin/reports/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/admin/premium/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/reports/**").hasAuthority(Permission.SYSTEM_REPORT_VIEW.authority())
+                        .requestMatchers("/api/v1/admin/premium/**").hasAuthority(Permission.PREMIUM_MANAGE.authority())
                         .requestMatchers("/api/v1/buyers/me/**").hasRole("BUYER")
                         .requestMatchers(
                                 "/api/v1/auth/signup",
@@ -60,6 +65,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/password-reset/confirm",
                                 "/api/v1/auth/social/nonce",
                                 "/api/v1/auth/social/login",
+                                // Trang web xóa tài khoản: xác minh quyền sở hữu email bằng OTP.
+                                "/api/v1/public/account-deletion/**",
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 // WebSocket handshake cannot carry a bearer header from browsers;
@@ -85,6 +92,12 @@ public class SecurityConfig {
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
+                // Audit log thao tác của nhân viên, đứng trước cổng đổi mật khẩu để ghi cả request bị chặn.
+                .addFilterAfter(staffAuditFilter,
+                        org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
+                // Tài khoản dùng mật khẩu tạm chỉ được gọi API đổi mật khẩu.
+                .addFilterAfter(new com.lootfast.backend.security.PasswordChangeGate(apiSecurityErrorHandler),
+                        com.lootfast.backend.staff.audit.StaffAuditFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(apiSecurityErrorHandler)
                         .accessDeniedHandler(apiSecurityErrorHandler)

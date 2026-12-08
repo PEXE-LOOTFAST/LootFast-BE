@@ -8,7 +8,7 @@ public class AccountAudit {
   @Id private UUID id;
   @Column(name="target_public_id", nullable=false, updatable=false) private UUID targetPublicId;
   @Column(name="actor_public_id", nullable=false, updatable=false) private UUID actorPublicId;
-  @Column(nullable=false, length=8, updatable=false) private String action;
+  @Column(nullable=false, length=32, updatable=false) private String action;
   @Column(nullable=false, length=500, updatable=false) private String reason;
   @Column(name="created_at", nullable=false, updatable=false) private Instant createdAt;
   protected AccountAudit() {}

@@ -43,6 +43,28 @@ on conflict(id) do nothing
       throw new IllegalStateException("Cannot enqueue email without its notification");
   }
 
+  /**
+   * Xếp hàng một mail giao dịch của tài khoản. Chạy trong transaction của nghiệp vụ, nên mail chỉ
+   * được gửi khi thay đổi đã commit.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public UUID enqueueAccountEmail(String email, String subject, String body) {
+    UUID id = UUID.randomUUID();
+    Timestamp now = Timestamp.from(clock.instant());
+    jdbc.update(
+        """
+insert into email_outbox(id,notification_id,recipient_email,subject,html_body,preference_category,status,attempt_count,next_attempt_at,created_at)
+values (:id,null,:email,:subject,:body,'ACCOUNT','PENDING',0,:now,:now)
+""",
+        new MapSqlParameterSource()
+            .addValue("id", id)
+            .addValue("email", email)
+            .addValue("subject", subject)
+            .addValue("body", body)
+            .addValue("now", now));
+    return id;
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
   public void enqueueFilterBatch(List<UUID> ids, String subject, String body) {
     if (ids.isEmpty()) return;

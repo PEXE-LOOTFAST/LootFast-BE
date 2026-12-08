@@ -95,24 +95,38 @@ public class StoreReviewService {
 
   @Transactional(readOnly = true)
   public PagedResponse<ManagedReview> adminList(String subject, int page, int size) {
-    actor(subject, UserRole.ADMIN);
+    moderator(subject);
     return PagedResponse.from(reviews.findAll(page(page, size)).map(ManagedReview::from));
   }
 
   @Transactional(timeout = 5)
   public ManagedReview visibility(String subject, UUID id, @Valid Visibility request) {
-    var admin = actor(subject, UserRole.ADMIN);
+    var admin = moderator(subject);
     var review = locked(id);
-    if (review.isHidden() != request.hidden()) {
-      review.setHidden(request.hidden());
-      moderation.save(new ReviewModerationEvent(review, admin, request.hidden(), request.reason().strip(), now()));
-    }
+    moderate(admin, review, request.hidden(), request.reason());
     return ManagedReview.from(review);
+  }
+
+  /**
+   * Đổi trạng thái hiển thị và ghi {@link ReviewModerationEvent}. Caller phải giữ khóa đánh giá
+   * ({@link #lockForModeration}) và đã kiểm tra quyền admin. Không đổi gì nếu trạng thái đã đúng.
+   */
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+  public void moderate(User admin, StoreReview review, boolean hidden, String reason) {
+    if (review.isHidden() != hidden) {
+      review.setHidden(hidden);
+      moderation.save(new ReviewModerationEvent(review, admin, hidden, reason.strip(), now()));
+    }
+  }
+
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+  public StoreReview lockForModeration(UUID id) {
+    return locked(id);
   }
 
   @Transactional(readOnly = true)
   public PagedResponse<Moderation> history(String subject, UUID id, int page, int size) {
-    actor(subject, UserRole.ADMIN);
+    moderator(subject);
     return PagedResponse.from(moderation.findByReviewPublicId(id, page(page, size)).map(Moderation::from));
   }
 
@@ -124,13 +138,22 @@ public class StoreReviewService {
     return reviews.lock(id).orElseThrow(() -> new ApiException(ErrorCode.REVIEW_NOT_FOUND));
   }
   private User actor(String subject, UserRole role) {
+    var user = activeUser(subject);
+    if (!user.hasRole(role)) throw new ApiException(ErrorCode.ACCESS_DENIED);
+    return user;
+  }
+  private User activeUser(String subject) {
     Long id;
     try { id = Long.valueOf(subject); }
     catch (NumberFormatException | NullPointerException e) { throw new ApiException(ErrorCode.USER_NOT_FOUND); }
     var user = users.findById(id).orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
     if (user.isLocked()) throw new ApiException(ErrorCode.ACCOUNT_LOCKED);
     if (user.getStatus() != UserStatus.VERIFIED) throw new ApiException(ErrorCode.ACCOUNT_NOT_VERIFIED);
-    if (!user.hasRole(role)) throw new ApiException(ErrorCode.ACCESS_DENIED);
+    return user;
+  }
+  private User moderator(String subject) {
+    var user = activeUser(subject);
+    if (!user.can(com.lootfast.backend.security.Permission.REVIEW_MODERATE)) throw new ApiException(ErrorCode.ACCESS_DENIED);
     return user;
   }
   private static String normalize(String text) { return text == null || text.isBlank() ? null : text.strip(); }

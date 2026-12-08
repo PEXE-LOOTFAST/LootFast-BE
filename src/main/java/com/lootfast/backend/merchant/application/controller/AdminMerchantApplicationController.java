@@ -32,7 +32,7 @@ import java.util.UUID;
 @Validated
 @RestController
 @RequestMapping("/api/v1/admin/merchant-applications")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_MERCHANT_APPLICATION_REVIEW')")
 public class AdminMerchantApplicationController {
 
     private final MerchantApplicationReviewService reviewService;

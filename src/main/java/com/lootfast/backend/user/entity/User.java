@@ -78,6 +78,13 @@ public class User {
     @Column(name="authentication_version", nullable=false)
     private long authenticationVersion;
 
+    /** Đăng nhập bằng mật khẩu tạm: mọi API bị chặn trừ đổi mật khẩu cho tới khi đổi xong. */
+    @Column(name="password_change_required", nullable=false)
+    private boolean passwordChangeRequired;
+    /** Hạn của mật khẩu tạm; null khi mật khẩu do chính người dùng đặt. */
+    @Column(name="password_expires_at")
+    private Instant passwordExpiresAt;
+
     public boolean isLocked(){return lockedAt!=null;}
     public Instant getLockedAt(){return lockedAt;}
     public String getLockReason(){return lockReason;}
@@ -147,6 +154,9 @@ public class User {
         if (roles.contains(UserRole.ADMIN)) {
             return UserRole.ADMIN;
         }
+        if (roles.contains(UserRole.STAFF)) {
+            return UserRole.STAFF;
+        }
         if (roles.contains(UserRole.MERCHANT)) {
             return UserRole.MERCHANT;
         }
@@ -159,6 +169,16 @@ public class User {
 
     public boolean hasRole(UserRole role) {
         return roles.contains(role);
+    }
+
+    /** Quyền được suy ra từ role qua {@link com.lootfast.backend.security.RolePermissions}. */
+    public boolean can(com.lootfast.backend.security.Permission permission) {
+        return com.lootfast.backend.security.RolePermissions.grants(roles, permission);
+    }
+
+    /** Tài khoản nội bộ của LootFast (ADMIN hoặc STAFF): không tự xóa, không đăng nhập Google. */
+    public boolean isBackOfficeAccount() {
+        return roles.contains(UserRole.ADMIN) || roles.contains(UserRole.STAFF);
     }
 
     public void addRole(UserRole role) {
@@ -183,8 +203,71 @@ public class User {
         verify();
     }
 
+    /** Lock reason ghi trên tài khoản đã xóa; admin không thể mở khóa tài khoản DELETED. */
+    public static final String DELETED_LOCK_REASON = "ACCOUNT_DELETED";
+
+    public boolean isDeleted() {
+        return status == UserStatus.DELETED;
+    }
+
+    /**
+     * Ẩn danh hóa tài khoản đã được duyệt xóa. Dòng users được giữ lại vì đơn hàng, đánh giá và
+     * audit tham chiếu tới nó, nhưng không còn dữ liệu định danh và không thể đăng nhập lại:
+     * không mật khẩu, email không nhận được thư, bị khóa và mọi JWT cũ mất hiệu lực.
+     */
+    public void anonymize(String placeholderEmail, Instant now) {
+        email = placeholderEmail;
+        firstName = "";
+        lastName = "";
+        phoneNumber = null;
+        passwordHash = null;
+        status = UserStatus.DELETED;
+        if (lockedAt == null) {
+            lockedAt = now;
+        }
+        lockReason = DELETED_LOCK_REASON;
+        authenticationVersion++;
+    }
+
+    /**
+     * Người dùng tự đặt mật khẩu. Nếu đang dùng mật khẩu tạm thì gỡ yêu cầu đổi mật khẩu và làm
+     * mất hiệu lực mọi token cũ (token đó mang trạng thái "phải đổi mật khẩu").
+     */
     public void changePassword(String passwordHash) {
         this.passwordHash = passwordHash;
+        if (passwordChangeRequired || passwordExpiresAt != null) {
+            passwordChangeRequired = false;
+            passwordExpiresAt = null;
+            authenticationVersion++;
+        }
+    }
+
+    /**
+     * Cấp mật khẩu tạm (tạo nhân viên hoặc gửi lại). Mọi phiên và token cũ mất hiệu lực; lần đăng
+     * nhập kế tiếp phải đổi mật khẩu.
+     */
+    public void issueTemporaryPassword(String passwordHash, Instant expiresAt) {
+        this.passwordHash = passwordHash;
+        this.passwordChangeRequired = true;
+        this.passwordExpiresAt = expiresAt;
+        authenticationVersion++;
+    }
+
+    /** Làm mất hiệu lực mọi access token đã cấp (JWT mang auth_version cũ bị từ chối). */
+    public void invalidateIssuedTokens() {
+        authenticationVersion++;
+    }
+
+    public boolean isPasswordChangeRequired() {
+        return passwordChangeRequired;
+    }
+
+    public Instant getPasswordExpiresAt() {
+        return passwordExpiresAt;
+    }
+
+    public boolean isPasswordExpired(Instant now) {
+        return passwordExpiresAt != null && !now.isBefore(passwordExpiresAt);
     }
 
     /**

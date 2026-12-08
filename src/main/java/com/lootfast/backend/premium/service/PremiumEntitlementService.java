@@ -31,7 +31,7 @@ public class PremiumEntitlementService {
   }
 
   private User admin(String subject) {
-    var a = access.requireAdmin(subject);
+    var a = access.requirePermission(subject, com.lootfast.backend.security.Permission.PREMIUM_MANAGE);
     if (a.isLocked() || a.getStatus() != UserStatus.VERIFIED)
       throw new ApiException(ErrorCode.ACCESS_DENIED);
     return a;

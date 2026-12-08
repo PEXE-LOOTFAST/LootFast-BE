@@ -24,7 +24,7 @@ public class ContentAccess {
     }
     User u =
         users.findByIdWithRoles(id).orElseThrow(() -> new ApiException(ErrorCode.ACCESS_DENIED));
-    if (!u.hasRole(UserRole.ADMIN) || u.isLocked() || u.getStatus() != UserStatus.VERIFIED)
+    if (!u.can(com.lootfast.backend.security.Permission.SYSTEM_CONFIG) || u.isLocked() || u.getStatus() != UserStatus.VERIFIED)
       throw new ApiException(ErrorCode.ACCESS_DENIED);
     return u;
   }

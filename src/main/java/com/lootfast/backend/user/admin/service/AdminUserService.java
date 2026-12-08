@@ -28,7 +28,7 @@ public class AdminUserService {
     Long id;
     try {id=Long.valueOf(subject);} catch(RuntimeException e){throw new ApiException(ErrorCode.ACCESS_DENIED);}
     User admin=users.findByIdWithRoles(id).orElseThrow(()->new ApiException(ErrorCode.ACCESS_DENIED));
-    if(!admin.hasRole(UserRole.ADMIN)||admin.isLocked()||admin.getStatus()!=UserStatus.VERIFIED)
+    if(!admin.can(com.lootfast.backend.security.Permission.ACCOUNT_MANAGE)||admin.isLocked()||admin.getStatus()!=UserStatus.VERIFIED)
       throw new ApiException(ErrorCode.ACCESS_DENIED);
     return admin;
   }
@@ -67,6 +67,11 @@ public class AdminUserService {
     User target=users.findByPublicIdForUpdate(id).orElseThrow(()->new ApiException(ErrorCode.USER_NOT_FOUND));
     if(target.getId().equals(actor.getId())||target.hasRole(UserRole.ADMIN))
       throw new ApiException(ErrorCode.ACCOUNT_ACTION_FORBIDDEN,"Cannot lock/unlock an ADMIN account");
+    if(target.isDeleted())
+      throw new ApiException(ErrorCode.ACCOUNT_ACTION_FORBIDDEN,"Cannot lock/unlock a deleted account");
+    // Nhân viên đi qua luồng vô hiệu hóa riêng để ticket đang giữ được trả về hàng đợi.
+    if(target.hasRole(UserRole.STAFF))
+      throw new ApiException(ErrorCode.ACCOUNT_ACTION_FORBIDDEN,"Use staff deactivation for STAFF accounts");
     if(target.isLocked()==lock)return AdminUserResponse.from(target);
     if(target.hasRole(UserRole.MERCHANT))merchants.findByUserIdForUpdate(target.getId());
     var now=clock.instant();

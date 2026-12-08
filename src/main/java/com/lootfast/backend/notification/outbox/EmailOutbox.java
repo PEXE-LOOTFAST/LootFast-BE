@@ -12,11 +12,11 @@ import org.hibernate.annotations.OnDeleteAction;
 public class EmailOutbox {
   @Id private UUID id;
 
-  @OneToOne(fetch = FetchType.LAZY, optional = false)
+  /** Null với mail {@link EmailPreferenceCategory#ACCOUNT}. */
+  @OneToOne(fetch = FetchType.LAZY)
   @JoinColumn(
       name = "notification_id",
       referencedColumnName = "public_id",
-      nullable = false,
       unique = true,
       updatable = false)
   @OnDelete(action = OnDeleteAction.CASCADE)

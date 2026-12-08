@@ -51,4 +51,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Khóa đọc (FOR SHARE): nhiều thao tác của cùng người dùng chạy song song được, nhưng phải chờ
+     * nếu tài khoản đang bị khóa/vô hiệu hóa (FOR UPDATE) và đọc trạng thái mới sau đó.
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findByIdForShare(@Param("id") Long id);
 }

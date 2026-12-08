@@ -32,6 +32,18 @@ public interface MerchantApplicationRepository
     @Query("select a.user.id from MerchantApplication a where a.publicId = :publicId")
     Optional<Long> findApplicantUserIdByPublicId(@Param("publicId") UUID publicId);
 
+    /** Bỏ đơn của tài khoản cá nhân đã liên kết với nhân viên; những đơn đó do admin duyệt. */
+    @EntityGraph(attributePaths = {"user", "reviewedBy"})
+    @Query("""
+            select a from MerchantApplication a
+            where a.status = :status
+              and not exists (select 1 from StaffAccount s where s.linkedUser.id = a.user.id)
+            """)
+    Page<MerchantApplication> findAllByStatusExcludingStaffLinkedAccounts(
+            @Param("status") MerchantApplicationStatus status,
+            Pageable pageable
+    );
+
     @EntityGraph(attributePaths = {"user", "reviewedBy"})
     Page<MerchantApplication> findAllByStatus(
             MerchantApplicationStatus status,
