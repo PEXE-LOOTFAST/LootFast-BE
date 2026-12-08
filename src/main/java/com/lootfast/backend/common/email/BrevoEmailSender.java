@@ -218,12 +218,13 @@ class BrevoEmailSender implements EmailSender, QueuedEmailSender {
 
     @Override
     public boolean sendStaffTemporaryPassword(
-            String to, String fullName, String temporaryPassword, Instant expiresAt) {
+            String to, String loginEmail, String fullName, String temporaryPassword, Instant expiresAt) {
         String body = """
                 <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto">
                   <h2>Tài khoản nhân viên LootFast</h2>
                   <p>Xin chào %s,</p>
-                  <p>Tài khoản nhân viên của bạn đã được tạo với email <strong>%s</strong>.</p>
+                  <p>Tài khoản nhân viên của bạn đã được tạo. Đăng nhập ứng dụng LootFast bằng:</p>
+                  <p>Email đăng nhập: <strong>%s</strong></p>
                   <p>Mật khẩu tạm:</p>
                   <h2 style="letter-spacing:2px;font-family:monospace">%s</h2>
                   <p>Mật khẩu tạm hết hạn lúc <strong>%s</strong> (giờ Việt Nam). Lần đăng nhập đầu
@@ -233,7 +234,7 @@ class BrevoEmailSender implements EmailSender, QueuedEmailSender {
                 </div>
                 """.formatted(
                 HtmlUtils.htmlEscape(fullName),
-                HtmlUtils.htmlEscape(to),
+                HtmlUtils.htmlEscape(loginEmail),
                 HtmlUtils.htmlEscape(temporaryPassword),
                 EXPIRY.format(expiresAt));
         return send(new BrevoEmailRequest(

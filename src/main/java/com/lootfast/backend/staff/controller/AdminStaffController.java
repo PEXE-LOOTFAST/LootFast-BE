@@ -6,6 +6,7 @@ import com.lootfast.backend.security.BackOfficeActor;
 import com.lootfast.backend.staff.audit.StaffAuditResponse;
 import com.lootfast.backend.staff.audit.StaffAuditService;
 import com.lootfast.backend.staff.dto.CreateStaffRequest;
+import com.lootfast.backend.staff.dto.ResendTemporaryPasswordRequest;
 import com.lootfast.backend.staff.dto.DeactivateStaffRequest;
 import com.lootfast.backend.staff.dto.StaffResponse;
 import com.lootfast.backend.staff.service.StaffAccountService;
@@ -90,7 +91,10 @@ public class AdminStaffController {
   @Operation(
       summary = "Gửi lại mật khẩu tạm mới (khi nhân viên chưa đổi mật khẩu)",
       security = @SecurityRequirement(name = "bearerAuth"))
-  public ApiResponse<StaffResponse> resendTemporaryPassword(@PathVariable UUID staffId) {
-    return ApiResponse.success(service.resendTemporaryPassword(staffId));
+  public ApiResponse<StaffResponse> resendTemporaryPassword(
+      @PathVariable UUID staffId,
+      @Valid @RequestBody(required = false) ResendTemporaryPasswordRequest request) {
+    return ApiResponse.success(
+        service.resendTemporaryPassword(staffId, request == null ? null : request.invitationEmail()));
   }
 }

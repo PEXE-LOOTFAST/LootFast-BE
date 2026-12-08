@@ -57,7 +57,7 @@ class StaffAuditLogTests {
     admin = user(UserRole.ADMIN, "@lootfast.id.vn");
     staff = user(UserRole.STAFF, "@lootfast.id.vn");
     buyer = user(UserRole.BUYER, "@gmail.com");
-    when(emailSender.sendStaffTemporaryPassword(anyString(), anyString(), anyString(), any()))
+    when(emailSender.sendStaffTemporaryPassword(anyString(), anyString(), anyString(), anyString(), any()))
         .thenReturn(true);
   }
 

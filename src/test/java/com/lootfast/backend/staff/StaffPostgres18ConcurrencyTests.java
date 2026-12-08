@@ -169,6 +169,7 @@ class StaffPostgres18ConcurrencyTests {
                     users.findById(member.getId()).orElseThrow(),
                     null,
                     users.getReferenceById(admin.getId()),
+                    null,
                     Instant.now())));
     return member;
   }

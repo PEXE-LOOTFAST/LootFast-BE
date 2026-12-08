@@ -37,6 +37,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * database, outbox, log hay phản hồi API, và mail chỉ đi khi tài khoản đã thực sự được lưu. Đổi
  * lại, nếu gửi mail lỗi thì không tự thử lại; phản hồi báo {@code invitationEmailSent=false} và
  * admin bấm gửi lại.
+ *
+ * <p>Thư đi tới email cá nhân admin nhập ({@code invitationEmail}), không phải email đăng nhập
+ * {@code @lootfast.id.vn}: miền này không có hộp thư thật, chỉ chuyển tiếp qua Cloudflare cho địa
+ * chỉ đã khai báo, nên thư tới email đăng nhập thường bị từ chối dù Brevo đã nhận.
  */
 @Service
 public class StaffAccountService {
@@ -86,6 +90,7 @@ public class StaffAccountService {
           ErrorCode.STAFF_EMAIL_DOMAIN_INVALID,
           "Staff email must look like name@" + STAFF_EMAIL_DOMAIN);
     }
+    String invitationEmail = normalizeOptional(request.invitationEmail());
     String firstName = request.firstName().trim();
     String lastName = request.lastName().trim();
     String temporaryPassword = passwords.generate();
@@ -106,7 +111,8 @@ public class StaffAccountService {
               users.saveAndFlush(staff);
               StaffAccount account =
                   staffAccounts.saveAndFlush(
-                      new StaffAccount(staff, linked, users.getReferenceById(adminUserId), now));
+                      new StaffAccount(
+                          staff, linked, users.getReferenceById(adminUserId), invitationEmail, now));
               return StaffResponse.from(account);
             });
 
@@ -116,9 +122,11 @@ public class StaffAccountService {
 
   /**
    * Cấp mật khẩu tạm mới khi nhân viên chưa đổi mật khẩu (mail trước bị lạc hoặc đã hết hạn). Mật
-   * khẩu tạm cũ và mọi phiên đang mở mất hiệu lực ngay.
+   * khẩu tạm cũ và mọi phiên đang mở mất hiệu lực ngay. {@code invitationEmail} khác rỗng thì
+   * thay email nhận thư đã lưu trước khi gửi.
    */
-  public StaffResponse resendTemporaryPassword(UUID staffId) {
+  public StaffResponse resendTemporaryPassword(UUID staffId, String newInvitationEmail) {
+    String invitationEmail = normalizeOptional(newInvitationEmail);
     String temporaryPassword = passwords.generate();
     String hash = passwordEncoder.encode(temporaryPassword);
     Instant now = clock.instant();
@@ -142,6 +150,7 @@ public class StaffAccountService {
               }
               user.issueTemporaryPassword(hash, expiresAt);
               account.markTemporaryPasswordIssued(now);
+              if (invitationEmail != null) account.changeInvitationEmail(invitationEmail);
               sessions.revokeActiveSessions(user.getId(), now);
               return StaffResponse.from(account);
             });
@@ -210,8 +219,9 @@ public class StaffAccountService {
   private boolean sendTemporaryPassword(
       StaffResponse staff, String temporaryPassword, Instant expiresAt) {
     String fullName = (staff.firstName() + " " + staff.lastName()).trim();
+    String recipient = staff.invitationEmail() != null ? staff.invitationEmail() : staff.email();
     return emailSender.sendStaffTemporaryPassword(
-        staff.email(), fullName, temporaryPassword, expiresAt);
+        recipient, staff.email(), fullName, temporaryPassword, expiresAt);
   }
 
   private static StaffResponse withEmailResult(StaffResponse staff, boolean sent) {
@@ -221,6 +231,7 @@ public class StaffAccountService {
         staff.firstName(),
         staff.lastName(),
         staff.status(),
+        staff.invitationEmail(),
         staff.linkedAccount(),
         staff.temporaryPasswordExpiresAt(),
         staff.createdAt(),
@@ -233,5 +244,9 @@ public class StaffAccountService {
 
   private static String normalize(String email) {
     return email.trim().toLowerCase(Locale.ROOT);
+  }
+
+  private static String normalizeOptional(String email) {
+    return email == null || email.isBlank() ? null : normalize(email);
   }
 }

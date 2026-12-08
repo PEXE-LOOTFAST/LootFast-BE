@@ -43,14 +43,27 @@ public class StaffAccount {
   @Column(name = "temporary_password_issued_at")
   private Instant temporaryPasswordIssuedAt;
 
+  /**
+   * Email cá nhân nhận thư mời và mật khẩu tạm. {@code null} với tài khoản tạo trước khi có cột
+   * này: thư gửi về email đăng nhập.
+   */
+  @Column(name = "invitation_email", length = 254)
+  private String invitationEmail;
+
   protected StaffAccount() {}
 
-  public StaffAccount(User user, User linkedUser, User createdBy, Instant now) {
+  public StaffAccount(
+      User user, User linkedUser, User createdBy, String invitationEmail, Instant now) {
     this.user = user;
     this.linkedUser = linkedUser;
     this.createdBy = createdBy;
+    this.invitationEmail = invitationEmail;
     this.createdAt = now;
     this.temporaryPasswordIssuedAt = now;
+  }
+
+  public void changeInvitationEmail(String invitationEmail) {
+    this.invitationEmail = invitationEmail;
   }
 
   public void markTemporaryPasswordIssued(Instant now) {
@@ -79,5 +92,9 @@ public class StaffAccount {
 
   public Instant getTemporaryPasswordIssuedAt() {
     return temporaryPasswordIssuedAt;
+  }
+
+  public String getInvitationEmail() {
+    return invitationEmail;
   }
 }

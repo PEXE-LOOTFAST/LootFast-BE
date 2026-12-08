@@ -57,7 +57,7 @@ class StaffAccountTests {
   @BeforeEach
   void setup() {
     admin = user(UserRole.ADMIN, UUID.randomUUID() + "@lootfast.id.vn");
-    when(emailSender.sendStaffTemporaryPassword(anyString(), anyString(), anyString(), any()))
+    when(emailSender.sendStaffTemporaryPassword(anyString(), anyString(), anyString(), anyString(), any()))
         .thenReturn(true);
   }
 
@@ -86,7 +86,11 @@ class StaffAccountTests {
     ArgumentCaptor<Instant> expiresAt = ArgumentCaptor.forClass(Instant.class);
     verify(emailSender)
         .sendStaffTemporaryPassword(
-            eq("an.nguyen@lootfast.id.vn"), eq("An Nguyễn"), password.capture(), expiresAt.capture());
+            eq("an.nguyen@lootfast.id.vn"),
+            eq("an.nguyen@lootfast.id.vn"),
+            eq("An Nguyễn"),
+            password.capture(),
+            expiresAt.capture());
     String temporaryPassword = password.getValue();
     assertThat(temporaryPassword).hasSize(16);
 
@@ -156,7 +160,8 @@ class StaffAccountTests {
 
     ArgumentCaptor<String> passwords = ArgumentCaptor.forClass(String.class);
     verify(emailSender, org.mockito.Mockito.times(2))
-        .sendStaffTemporaryPassword(eq("dung@lootfast.id.vn"), anyString(), passwords.capture(), any());
+        .sendStaffTemporaryPassword(
+            eq("dung@lootfast.id.vn"), eq("dung@lootfast.id.vn"), anyString(), passwords.capture(), any());
     String first = passwords.getAllValues().get(0);
     String second = passwords.getAllValues().get(1);
     assertThat(second).isNotEqualTo(first);
@@ -166,6 +171,76 @@ class StaffAccountTests {
     assertThat(passwordEncoder.matches(second, reloaded.getPasswordHash())).isTrue();
     mvc.perform(get("/api/v1/users/me").header("Authorization", oldToken))
         .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void temporaryPasswordGoesToThePersonalInvitationEmail() throws Exception {
+    create(
+            """
+            {"email":"lan@lootfast.id.vn","firstName":"Lan","lastName":"Trần",
+             "invitationEmail":"Lan.Tran@Gmail.com"}
+            """)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.email").value("lan@lootfast.id.vn"))
+        .andExpect(jsonPath("$.data.invitationEmail").value("lan.tran@gmail.com"))
+        .andExpect(jsonPath("$.data.invitationEmailSent").value(true));
+
+    // Thư tới gmail cá nhân, trong thư ghi email đăng nhập công ty.
+    verify(emailSender)
+        .sendStaffTemporaryPassword(
+            eq("lan.tran@gmail.com"), eq("lan@lootfast.id.vn"), eq("Lan Trần"), anyString(), any());
+    assertThat(
+            jdbc.queryForObject(
+                "select invitation_email from staff_accounts s join users u on u.id = s.user_id"
+                    + " where u.email = ?",
+                String.class,
+                "lan@lootfast.id.vn"))
+        .isEqualTo("lan.tran@gmail.com");
+
+    create(
+            "{\"email\":\"mai@lootfast.id.vn\",\"firstName\":\"Mai\",\"lastName\":\"Le\","
+                + "\"invitationEmail\":\"not-an-email\"}")
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void resendUsesTheStoredInvitationEmailAndCanReplaceIt() throws Exception {
+    String body =
+        create(
+                "{\"email\":\"quang@lootfast.id.vn\",\"firstName\":\"Quang\",\"lastName\":\"Vu\","
+                    + "\"invitationEmail\":\"quang.old@gmail.com\"}")
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String staffId = JsonPath.read(body, "$.data.staffId");
+
+    mvc.perform(
+            post("/api/v1/admin/staff/{id}/temporary-password", staffId)
+                .header("Authorization", bearer(admin)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.invitationEmail").value("quang.old@gmail.com"));
+    verify(emailSender, org.mockito.Mockito.times(2))
+        .sendStaffTemporaryPassword(
+            eq("quang.old@gmail.com"), eq("quang@lootfast.id.vn"), anyString(), anyString(), any());
+
+    mvc.perform(
+            post("/api/v1/admin/staff/{id}/temporary-password", staffId)
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"invitationEmail\":\"Quang.New@gmail.com\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.invitationEmail").value("quang.new@gmail.com"));
+    verify(emailSender)
+        .sendStaffTemporaryPassword(
+            eq("quang.new@gmail.com"), eq("quang@lootfast.id.vn"), anyString(), anyString(), any());
+
+    mvc.perform(
+            post("/api/v1/admin/staff/{id}/temporary-password", staffId)
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"invitationEmail\":\"broken\"}"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test
@@ -186,7 +261,7 @@ class StaffAccountTests {
   void expiredTemporaryPasswordCannotSignIn() throws Exception {
     createdStaffId("giang@lootfast.id.vn");
     ArgumentCaptor<String> password = ArgumentCaptor.forClass(String.class);
-    verify(emailSender).sendStaffTemporaryPassword(anyString(), anyString(), password.capture(), any());
+    verify(emailSender).sendStaffTemporaryPassword(anyString(), anyString(), anyString(), password.capture(), any());
     jdbc.update(
         "update users set password_expires_at = ? where email = ?",
         java.sql.Timestamp.from(Instant.now().minusSeconds(1)),
